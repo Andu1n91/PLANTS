@@ -11,7 +11,7 @@ button,input,select,textarea{font:inherit;color:inherit;border:1px solid #ced8cb
 <section><svg viewBox="0 0 340 300" aria-hidden="true"><g id="leaf"><path fill="#85b389" d="M165 275Q-12 250 41 44Q212 105 165 275"/><path fill="#518768" d="M165 275Q138 157 41 44Q212 105 165 275"/><path fill="none" stroke="#c6df9b" stroke-width="2" d="M165 275Q138 157 41 44M138 190L80 168M111 142L117 110M154 238L88 213"/></g><use href="#leaf" transform="translate(80 -25) rotate(19 165 275)"/><use href="#leaf" transform="translate(400 20) scale(-.86 .95)"/><use href="#leaf" transform="rotate(-29 165 275)"/></svg>
 <small id="stats"></small><h1>Min samling</h1><button id="due"></button></section>
 <nav><input aria-label="Søk" id="q" placeholder="Søk etter navn eller art" type="search"><select aria-label="Plassering" id="room"></select></nav>
-<details id="copies"><summary>Sikkerhetskopi og synkronisering · <span id="status">Bare på denne enheten</span></summary><div id="cloud"></div><hr><button id="history">Gjenopprett tidligere versjon</button></details><br><main></main><footer>Lokalt lagret. Koble til Dropbox for sikkerhetskopi. Ved samtidige endringer vises siste tidsstempel per plante. Tidligere versjoner beholdes.
+<details id="copies"><summary>Sikkerhetskopi og synkronisering · <span id="status">Bare på denne enheten</span></summary><div id="cloud"></div><hr><details><summary>Last ned plantekopi</summary><p>Velg en plante for å lagre en privat JSON-fil med bilde og dagbok. Ved behov kan du laste opp filen uten å endre navnet i Dropbox → Apper → Plantsandstuff.</p><div id="backup"></div></details><br><button id="history">Gjenopprett tidligere versjon</button></details><br><main></main><footer>Lokalt lagret. Koble til Dropbox for sikkerhetskopi. Ved samtidige endringer vises siste tidsstempel per plante. Tidligere versjoner beholdes.
 <details><summary>Installer PLANTS</summary><p>Åpne nettadressen i Safari på iPhone og velg Del → Legg til på Hjem-skjermen. I Chrome på Android velger du Legg til på startskjermen i menyen. På PC kan du bruke installasjonsikonet i Chrome eller Edge. Installasjon krever HTTPS eller localhost.</p></details></footer>
 <dialog><div class="row"><h2 id="title"></h2><button id="close" aria-label="Lukk">✕</button></div><div id="panel"></div></dialog>
 <template id="fields"><form>
@@ -66,6 +66,21 @@ function save(p,remove=false){
  }
 }
 function render(){
+ const backup=$('#backup')
+ backup.replaceChildren()
+ if(!plants.length)backup.textContent='Ingen planter på denne enheten.'
+ for(const p of plants){
+  const b=document.createElement('button')
+  b.textContent='Last ned '+p.plant
+  b.onclick=()=>{
+   const a=document.createElement('a')
+   a.href=URL.createObjectURL(new Blob([JSON.stringify(p)],{type:'application/json'}))
+   a.download=p.rev+'.json'
+   document.body.append(a);a.click();a.remove()
+   setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+  }
+  backup.append(b)
+ }
  const old=room.value, count=plants.filter(p=>left(p)<=0).length
  room.replaceChildren(new Option('Alle rom',''))
  for(const place of new Set(plants.map(p=>p.place).filter(Boolean)))room.add(new Option(place,place,false,place===old))
@@ -224,11 +239,22 @@ function applyVersions(rows){
   tx.oncomplete=resolve;tx.onabort=()=>reject(Error('quota'))
  })
 }
+async function listVersions(auth){
+  const remote=new Set()
+  let page=await request(auth,'list_folder',{path:''})
+  while(true){
+   for(const item of page.entries)if(/^\/[a-f0-9-]{36}\.json$/.test(item.path_lower))remote.add(item.path_lower)
+   if(!page.has_more)break
+   page=await request(auth,'list_folder/continue',{cursor:page.cursor})
+  }
+ return remote
+}
 let busy=false,again=false
 async function sync(){
  if(!db||!getSession())return
  if(busy){again=true;return}
  busy=true
+ let stage="Innlogging"
  try{
   say('Synkroniserer …')
   let auth=getSession()
@@ -238,29 +264,33 @@ async function sync(){
    auth={...auth,...update}
    localStorage.setItem('plants.dropbox',JSON.stringify(auth))
   }
-  const remote=new Set()
-  let page=await request(auth,'list_folder',{path:''})
-  while(true){
-   for(const item of page.entries)if(/^\/[a-f0-9-]{36}\.json$/.test(item.path_lower))remote.add(item.path_lower)
-   if(!page.has_more)break
-   page=await request(auth,'list_folder/continue',{cursor:page.cursor})
-  }
+  stage='Lesing av Dropbox'
+  let remote=await listVersions(auth)
+  stage='Lesing på enheten'
   const local=await records('versions'), known=new Set(local.map(pathOf))
+  stage='Nedlasting'
   const incoming=[]
   for(const path of remote)if(!known.has(path)){
    const p=await request(auth,'download',{path})
    if(pathOf(p)!==path||typeof p.id!=='string'||typeof p.plant!=='string'||!Array.isArray(p.entries)||!Number.isFinite(Date.parse(p.changed)))throw Error('invalid')
    incoming.push(p)
   }
-  if(incoming.length){
-   await applyVersions(incoming)
-   plants=(await records('plants')).filter(p=>!p.deleted)
-   render()
+  if(incoming.length)await applyVersions(incoming)
+  plants=(await records('plants')).filter(p=>!p.deleted)
+  render()
+  stage='Opplasting'
+  const missing=local.filter(p=>!remote.has(pathOf(p)))
+  for(const p of missing){
+   say('Laster opp '+p.plant+' …')
+   await request(auth,'upload',{path:pathOf(p),mode:'add',autorename:false},JSON.stringify(p))
   }
-  for(const p of local)if(!remote.has(pathOf(p)))await request(auth,'upload',{path:pathOf(p),mode:'add',autorename:false},JSON.stringify(p))
-  say('Synkronisert med Dropbox · '+new Date().toLocaleString('nb-NO'))
+  stage='Kontroll av sikkerhetskopi'
+  if(missing.length)remote=await listVersions(auth)
+  if([...local,...plants].some(p=>!remote.has(pathOf(p))))throw Error('mangler')
+  const count=remote.size
+  say((count?'Synkronisert · '+count+' plantefil'+(count===1?'':'er')+' i Dropbox':'Ingen plantefiler i Dropbox')+' · '+new Date().toLocaleTimeString('nb-NO'))
  }catch(e){
-  say(e.message==='401'||e.message==='login'?'Koble fra og logg inn igjen.':'Ikke synkronisert. Sjekk nett og lagringsplass. Prøver igjen automatisk.')
+  say(e.message==='401'||e.message==='login'?'Koble fra og logg inn igjen.':stage+' mislyktes ('+(/^(401|403|409|429|507|400|invalid|mangler|quota)$/.test(e.message)?e.message:e.name)+'). Prøver igjen automatisk.')
  }finally{
   busy=false
   if(again){again=false;sync()}
