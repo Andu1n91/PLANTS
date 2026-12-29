@@ -10,13 +10,13 @@ button,input,select,textarea{font:inherit;color:inherit;border:1px solid #ced8cb
 <header><strong>PLANTS</strong><button id="add" class="primary">＋ Ny plante</button></header>
 <section><svg viewBox="0 0 340 300" aria-hidden="true"><g id="leaf"><path fill="#85b389" d="M165 275Q-12 250 41 44Q212 105 165 275"/><path fill="#518768" d="M165 275Q138 157 41 44Q212 105 165 275"/><path fill="none" stroke="#c6df9b" stroke-width="2" d="M165 275Q138 157 41 44M138 190L80 168M111 142L117 110M154 238L88 213"/></g><use href="#leaf" transform="translate(80 -25) rotate(19 165 275)"/><use href="#leaf" transform="translate(400 20) scale(-.86 .95)"/><use href="#leaf" transform="rotate(-29 165 275)"/></svg>
 <small id="stats"></small><h1>Min samling</h1><button id="due"></button></section>
-<nav><input aria-label="Søk" id="q" placeholder="Søk etter navn eller art" type="search"><select aria-label="Plassering" id="room"></select></nav>
-<details id="copies"><summary>Sikkerhetskopi og synkronisering · <span id="status">Bare på denne enheten</span></summary><div id="cloud"></div><hr><details><summary>Last ned plantekopi</summary><p>Velg en plante for å lagre en privat JSON-fil med bilde og dagbok. Ved behov kan du laste opp filen uten å endre navnet i Dropbox → Apper → Plantsandstuff.</p><div id="backup"></div></details><br><button id="history">Gjenopprett tidligere versjon</button></details><br><main></main><footer>Lokalt lagret. Koble til Dropbox for sikkerhetskopi. Ved samtidige endringer vises siste tidsstempel per plante. Tidligere versjoner beholdes.
+<nav><input aria-label="Søk" id="q" placeholder="Søk i plantesamlingen" type="search"><select aria-label="Plassering" id="room"></select></nav>
+<details style="margin-bottom:14px"><summary>Vanningsvarsler</summary><p id="alertsInfo">Sjekker varsling …</p><p>Én påminnelse om dagen mellom kl. 08 og 21 hvis planter skal vannes. Plantenavn kan vises på låseskjermen. Varsler bruker siste data på denne enheten.</p><button class="primary" disabled id="alertsToggle">Aktiver varsler</button> <button hidden id="alertsTest">Send testvarsel</button></details><details id="copies"><summary>Sikkerhetskopi og synkronisering · <span id="status">Bare på denne enheten</span></summary><div id="cloud"></div><hr><details><summary>Last ned plantekopi</summary><p>Velg en plante for å lagre en privat JSON-fil med bilde og dagbok. Ved behov kan du laste opp filen uten å endre navnet i Dropbox → Apper → Plantsandstuff.</p><div id="backup"></div></details><br><button id="history">Gjenopprett tidligere versjon</button></details><br><main></main><footer>Lokalt lagret. Koble til Dropbox for sikkerhetskopi. Ved samtidige endringer vises siste tidsstempel per plante. Tidligere versjoner beholdes.
 <details><summary>Installer PLANTS</summary><p>Åpne nettadressen i Safari på iPhone og velg Del → Legg til på Hjem-skjermen. I Chrome på Android velger du Legg til på startskjermen i menyen. På PC kan du bruke installasjonsikonet i Chrome eller Edge. Installasjon krever HTTPS eller localhost.</p></details></footer>
 <dialog><div class="row"><h2 id="title"></h2><button id="close" aria-label="Lukk">✕</button></div><div id="panel"></div></dialog>
 <template id="fields"><form>
 <label>Navn<input name="plant" required maxlength="80" pattern=".*\S.*"></label>
-<label>Art<input name="species"></label><label>Plassering<input name="place" placeholder="Stue"></label>
+<label>Botanisk navn<input name="species"></label><label>Plantefamilie<input name="family"></label><label>Opphav (artens naturlige utbredelse)<input name="origin"></label><label>Plassering<input name="place" placeholder="Stue"></label>
 <label>Sist vannet<input name="last" type="date" required></label>
 <label>Dager mellom vanninger<input name="days" type="number" min="1" max="365" required value="7"></label>
 <label>Stell<textarea name="care" placeholder="Lys, gjødsel og luftfuktighet"></textarea></label>
@@ -28,7 +28,7 @@ const day=()=>{const d=new Date();return new Date(+d-d.getTimezoneOffset()*60000
 const left=p=>Number(p.days)+(Date.parse(p.last)-Date.parse(day()))/86400000
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const photo=url=>typeof url==='string'&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(url)?'<img alt="Plantebilde" src="'+url+'">':''
-let plants=[], onlyDue=false, db
+let plants=[], onlyDue=new URLSearchParams(location.search).has('water'), db
 const openDB=indexedDB.open('plants-collection-v1',2)
 openDB.onupgradeneeded=event=>{
  const db=openDB.result
@@ -65,7 +65,22 @@ function save(p,remove=false){
   modal.close();onlyDue=false;room.value='';$('#q').value='';render();sync()
  }
 }
+function botanical(p){
+ const name=p.plant.toLowerCase().replace(/['’‘]/g,'').trim()
+ const tri=name==='stromanthe triostar'
+ const gold=name==='ctenanthe golden mosaic'
+ const known=tri||gold
+ const species=tri?"Stromanthe thalia 'Triostar'":gold?"Ctenanthe lubbersiana 'Golden Mosaic'":""
+ const origin=tri?'Brasil, fra Bahia til Paraná':gold?'Brasil, Minas Gerais og Santa Catarina':''
+ return {species:p.family===undefined&&known&&(!p.species||['stromanthe sanguinea','ctenanthe marantaceae'].includes(p.species.toLowerCase()))?species:p.species,
+ family:p.family??(known?'Marantaceae':''),origin:p.origin??origin}
+}
+function plantInfo(p){
+ const b=botanical(p)
+ return '<div style="font-size:15px;line-height:1.65">'+[b.species?'<i>'+esc(b.species)+'</i>':'',b.family?'Familie · '+esc(b.family):'',b.origin?'Opphav · '+esc(b.origin):'',esc(p.place||'')].filter(Boolean).join('<br>')+'</div>'
+}
 function render(){
+ checkAlerts()
  const backup=$('#backup')
  backup.replaceChildren()
  if(!plants.length)backup.textContent='Ingen planter på denne enheten.'
@@ -88,9 +103,9 @@ function render(){
  $('#due').textContent=onlyDue?'Vis alle planter':'Vanning i dag · '+count
  main.replaceChildren()
  for(const p of [...plants].sort((a,b)=>left(a)-left(b))){
-  if((onlyDue&&left(p)>0)||(room.value&&room.value!==p.place)||![p.plant,p.species].join(' ').toLowerCase().includes($('#q').value.trim().toLowerCase()))continue
+  if((onlyDue&&left(p)>0)||(room.value&&room.value!==p.place)||![p.plant,p.species,...Object.values(botanical(p))].join(' ').toLowerCase().includes($('#q').value.trim().toLowerCase()))continue
   const card=document.createElement('article'), n=left(p)
-  card.innerHTML=photo(p.image)+'<h2>'+esc(p.plant)+'</h2>'+esc([p.species,p.place].filter(Boolean).join(' · '))+'<p class="'+(n<=0?'due':'')+'">'+(n<0?(-n)+' dager på etterskudd':n===0?'Vannes i dag':n===1?'Vannes i morgen':'Vannes om '+n+' dager')+'</p><div class="row"><button>Detaljer</button><button class="primary">Vannet i dag</button></div>'
+  card.innerHTML=photo(p.image)+'<h2>'+esc(p.plant)+'</h2>'+plantInfo(p)+'<p class="'+(n<=0?'due':'')+'">'+(n<0?(-n)+' dager på etterskudd':n===0?'Vannes i dag':n===1?'Vannes i morgen':'Vannes om '+n+' dager')+'</p><div class="row"><button>Detaljer</button><button class="primary">Vannet i dag</button></div>'
   card.querySelector('button').onclick=()=>details(p)
   const water=card.querySelector('.primary')
   water.disabled=p.last===day()
@@ -124,13 +139,14 @@ function submit(action){
  }
 }
 function edit(p={id:crypto.randomUUID(),last:day(),entries:[]}){
+ if(p.plant)p={...p,...botanical(p)}
  show(p.plant?'Rediger plante':'Ny plante',$('#fields').innerHTML)
  panel.querySelector('[name=last]').max=day()
  for(const input of panel.querySelectorAll('[name]'))if(p[input.name]!=null)input.value=p[input.name]
  submit(async(data,file)=>save({...p,...data,plant:data.plant.trim(),place:data.place.trim(),image:await picture(file,p.image)}))
 }
 function details(p){
- show(p.plant,photo(p.image)+'<p>Sist vannet '+esc(p.last)+' · Intervall i dager ' +esc(p.days)+'</p><pre>'+esc(p.care)+'</pre><div class="row"><button id="edit">Rediger</button><button id="delete">Slett plante</button></div><hr><h2>Vekstdagbok</h2><form><label>Nytt notat<textarea name="note" required></textarea></label><input type="file" aria-label="Dagbokbilde" accept="image/*"><p><button class="primary">Lagre notat</button></p></form>'+p.entries.map(e=>'<hr>'+esc(e.date)+'<pre>'+esc(e.note)+'</pre>'+photo(e.image)).join(''))
+ show(p.plant,photo(p.image)+plantInfo(p)+'<p>Sist vannet '+esc(p.last)+' · Intervall i dager ' +esc(p.days)+'</p><pre>'+esc(p.care)+'</pre><div class="row"><button id="edit">Rediger</button><button id="delete">Slett plante</button></div><hr><h2>Vekstdagbok</h2><form><label>Nytt notat<textarea name="note" required></textarea></label><input type="file" aria-label="Dagbokbilde" accept="image/*"><p><button class="primary">Lagre notat</button></p></form>'+p.entries.map(e=>'<hr>'+esc(e.date)+'<pre>'+esc(e.note)+'</pre>'+photo(e.image)).join(''))
  $('#edit').onclick=()=>edit(p)
  $('#delete').onclick=()=>{if(confirm('Fjerne planten? Du kan gjenopprette den fra versjonshistorikken.'))save(p,true)}
  submit(async(data,file)=>save({...p,entries:[{...data,date:day(),image:await picture(file)},...p.entries]}))
@@ -299,5 +315,68 @@ async function sync(){
 window.addEventListener('online',sync)
 window.addEventListener('focus',sync)
 setInterval(()=>{if(!document.hidden)sync()},60000)
+
+const alertButton=$('#alertsToggle'),testButton=$('#alertsTest'),info=$('#alertsInfo')
+let alertsOn=false,waterReg
+function showDue(){
+ onlyDue=true
+ room.value='';$('#q').value=''
+ if(db)render()
+}
+function checkAlerts(){
+ if(alertsOn&&waterReg?.active)waterReg.active.postMessage({type:'check-water'})
+}
+async function setupAlerts(){
+ if(!('Notification' in window)||!navigator.serviceWorker||!window.caches){
+  info.textContent='Åpne den installerte appen fra Chrome på Android for å aktivere varsler.'
+  return
+ }
+ waterReg=await navigator.serviceWorker.ready
+ const cache=await caches.open('plants-alerts-'+waterReg.scope)
+ const key=waterReg.scope+'alert-settings'
+ const tag='plants-water'
+ async function refresh(){
+  alertsOn=!!(await cache.match(key))&&Notification.permission==='granted'
+  alertButton.textContent=alertsOn?'Slå av varsler':'Aktiver varsler'
+  alertButton.disabled=false
+  testButton.hidden=!alertsOn
+  if(!alertsOn){
+   info.textContent=Notification.permission==='denied'?'Varsler er blokkert. Tillat varsler for denne siden i Chrome.':'Varsler er av på denne enheten.'
+   return
+  }
+  let background=false
+  try{
+   if(waterReg.periodicSync){
+    if(!(await waterReg.periodicSync.getTags()).includes(tag))
+     await waterReg.periodicSync.register(tag,{minInterval:4*3600000})
+    background=(await waterReg.periodicSync.getTags()).includes(tag)
+   }
+  }catch{}
+  info.textContent=background?'På · Chrome bestemmer når bakgrunnssjekken kjøres.':'På · Sjekker mens appen er åpen. Bakgrunnssjekk er ikke aktiv.'
+  checkAlerts()
+ }
+ alertButton.onclick=async()=>{
+  try{
+   if(alertsOn){
+    await cache.delete(key)
+    try{await waterReg.periodicSync?.unregister(tag)}catch{}
+    for(const n of await waterReg.getNotifications({tag}))n.close()
+   }else if(await Notification.requestPermission()==='granted'){
+    await cache.put(key,new Response(''))
+   }
+   await refresh()
+  }catch{info.textContent='Kunne ikke endre varsler. Sjekk tillatelsene i Chrome.'}
+ }
+ testButton.onclick=async()=>{
+  try{await waterReg.showNotification('PLANTS · Testvarsel',{body:'Vanningsvarsler er slått på.',icon:waterReg.scope+'192.png',tag:'plants-test'})}
+  catch{info.textContent='Varsel mislyktes. Sjekk varslingstillatelsene i Android og Chrome.'}
+ }
+ navigator.serviceWorker.addEventListener('message',e=>{if(e.data?.type==='show-water')showDue()})
+ navigator.serviceWorker.addEventListener('controllerchange',checkAlerts)
+ window.addEventListener('focus',checkAlerts)
+ setInterval(()=>{if(!document.hidden)checkAlerts()},60000)
+ await refresh()
+}
+setupAlerts().catch(()=>info.textContent='Kunne ikke starte varsling. Åpne appen på nytt.')
 
 </script></html>

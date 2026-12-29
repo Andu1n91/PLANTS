@@ -1,5 +1,5 @@
 # PLANTS
-Norsk planteoversikt med lokal lagring i IndexedDB. Valgfri synkronisering og sikkerhetskopiering til Dropbox. Vanning vises i appen uten pushvarsler.
+Norsk planteoversikt med lokal lagring i IndexedDB. Valgfri synkronisering og sikkerhetskopiering til Dropbox. Vanningsvarsler aktiveres per enhet. Chrome styrer bakgrunnssjekker og kan hoppe over dem. Varslingen bruker lokal plantehistorikk og krever ingen ekstern varslingstjeneste.
 
 ## Kjør lokalt
 Start en statisk server i mappen, for eksempel med `python -m http.server 8080 --bind 127.0.0.1`. Åpne http://localhost:8080 i nettleseren.
