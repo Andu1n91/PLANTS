@@ -11,7 +11,7 @@ button,input,select,textarea{font:inherit;color:inherit;border:1px solid #ced8cb
 <section><svg viewBox="0 0 340 300" aria-hidden="true"><g id="leaf"><path fill="#85b389" d="M165 275Q-12 250 41 44Q212 105 165 275"/><path fill="#518768" d="M165 275Q138 157 41 44Q212 105 165 275"/><path fill="none" stroke="#c6df9b" stroke-width="2" d="M165 275Q138 157 41 44M138 190L80 168M111 142L117 110M154 238L88 213"/></g><use href="#leaf" transform="translate(80 -25) rotate(19 165 275)"/><use href="#leaf" transform="translate(400 20) scale(-.86 .95)"/><use href="#leaf" transform="rotate(-29 165 275)"/></svg>
 <small id="stats"></small><h1>Min samling</h1><button id="due"></button></section>
 <nav><input aria-label="Søk" id="q" placeholder="Søk etter navn eller art" type="search"><select aria-label="Plassering" id="room"></select></nav>
-<main></main><footer>Lagres kun i denne nettleseren på denne enheten. Sletting av nettstedsdata fjerner samlingen.
+<details id="copies"><summary>Sikkerhetskopi og synkronisering · <span id="status">Bare på denne enheten</span></summary><div id="cloud"></div><hr><button id="history">Gjenopprett tidligere versjon</button></details><br><main></main><footer>Lokalt lagret. Koble til Dropbox for sikkerhetskopi. Ved samtidige endringer vises siste tidsstempel per plante. Tidligere versjoner beholdes.
 <details><summary>Installer PLANTS</summary><p>Åpne nettadressen i Safari på iPhone og velg Del → Legg til på Hjem-skjermen. I Chrome på Android velger du Legg til på startskjermen i menyen. På PC kan du bruke installasjonsikonet i Chrome eller Edge. Installasjon krever HTTPS eller localhost.</p></details></footer>
 <dialog><div class="row"><h2 id="title"></h2><button id="close" aria-label="Lukk">✕</button></div><div id="panel"></div></dialog>
 <template id="fields"><form>
@@ -27,26 +27,42 @@ const $=s=>document.querySelector(s), main=$('main'), modal=$('dialog'), panel=$
 const day=()=>{const d=new Date();return new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)}
 const left=p=>Number(p.days)+(Date.parse(p.last)-Date.parse(day()))/86400000
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-const photo=url=>url?'<img alt="Plantebilde" src="'+url+'">':''
+const photo=url=>typeof url==='string'&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(url)?'<img alt="Plantebilde" src="'+url+'">':''
 let plants=[], onlyDue=false, db
-const openDB=indexedDB.open('plants-collection-v1',1)
-openDB.onupgradeneeded=()=>openDB.result.createObjectStore('plants',{keyPath:'id'})
+const openDB=indexedDB.open('plants-collection-v1',2)
+openDB.onupgradeneeded=event=>{
+ const db=openDB.result
+ const store=event.oldVersion?openDB.transaction.objectStore('plants'):db.createObjectStore('plants',{keyPath:'id'})
+ const versions=db.createObjectStore('versions',{keyPath:'rev'})
+ store.openCursor().onsuccess=e=>{
+  const cursor=e.target.result
+  if(!cursor)return
+  const record=revision(cursor.value,false)
+  versions.add(record);cursor.update(record);cursor.continue()
+ }
+}
 $('#add').disabled=true
+openDB.onblocked=()=>main.textContent='Lukk andre åpne PLANTS-faner for å fullføre oppdateringen.'
 openDB.onerror=()=>main.textContent='Kunne ikke åpne lageret. Tillat nettstedsdata og prøv igjen.'
 openDB.onsuccess=()=>{
  db=openDB.result
+ db.onversionchange=()=>db.close()
  const read=db.transaction('plants').objectStore('plants').getAll()
  read.onerror=openDB.onerror
- read.onsuccess=()=>{plants=read.result;$('#add').disabled=false;render()}
+ read.onsuccess=()=>{plants=read.result.filter(p=>!p.deleted);$('#add').disabled=false;render();login().catch(e=>say(e.message==='owner'?'Bruk samme Dropbox-konto som tidligere.':'Innlogging mislyktes. Prøv igjen.'))}
+}
+function revision(p,deleted){
+ return {...p,deleted,rev:crypto.randomUUID(),changed:new Date().toISOString(),parent:p.rev||null}
 }
 function save(p,remove=false){
- const tx=db.transaction('plants','readwrite'), store=tx.objectStore('plants')
- if(remove)store.delete(p.id);else store.put(p)
+ p=revision(p,remove)
+ const tx=db.transaction(['plants','versions'],'readwrite'), store=tx.objectStore('plants')
+ tx.objectStore('versions').add(p);store.put(p)
  tx.onabort=()=>alert('Kunne ikke lagre. Sjekk ledig plass.')
  tx.oncomplete=()=>{
   plants=plants.filter(x=>x.id!==p.id)
   if(!remove)plants.push(p)
-  modal.close();onlyDue=false;room.value='';$('#q').value='';render()
+  modal.close();onlyDue=false;room.value='';$('#q').value='';render();sync()
  }
 }
 function render(){
@@ -99,9 +115,9 @@ function edit(p={id:crypto.randomUUID(),last:day(),entries:[]}){
  submit(async(data,file)=>save({...p,...data,plant:data.plant.trim(),place:data.place.trim(),image:await picture(file,p.image)}))
 }
 function details(p){
- show(p.plant,photo(p.image)+'<p>Sist vannet '+esc(p.last)+' · Intervall i dager '+p.days+'</p><pre>'+esc(p.care)+'</pre><div class="row"><button id="edit">Rediger</button><button id="delete">Slett plante</button></div><hr><h2>Vekstdagbok</h2><form><label>Nytt notat<textarea name="note" required></textarea></label><input type="file" aria-label="Dagbokbilde" accept="image/*"><p><button class="primary">Lagre notat</button></p></form>'+p.entries.map(e=>'<hr>'+e.date+'<pre>'+esc(e.note)+'</pre>'+photo(e.image)).join(''))
+ show(p.plant,photo(p.image)+'<p>Sist vannet '+esc(p.last)+' · Intervall i dager ' +esc(p.days)+'</p><pre>'+esc(p.care)+'</pre><div class="row"><button id="edit">Rediger</button><button id="delete">Slett plante</button></div><hr><h2>Vekstdagbok</h2><form><label>Nytt notat<textarea name="note" required></textarea></label><input type="file" aria-label="Dagbokbilde" accept="image/*"><p><button class="primary">Lagre notat</button></p></form>'+p.entries.map(e=>'<hr>'+esc(e.date)+'<pre>'+esc(e.note)+'</pre>'+photo(e.image)).join(''))
  $('#edit').onclick=()=>edit(p)
- $('#delete').onclick=()=>{if(confirm('Slette planten og hele dagboken?'))save(p,true)}
+ $('#delete').onclick=()=>{if(confirm('Fjerne planten? Du kan gjenopprette den fra versjonshistorikken.'))save(p,true)}
  submit(async(data,file)=>save({...p,entries:[{...data,date:day(),image:await picture(file)},...p.entries]}))
 }
 $('#add').onclick=()=>edit()
@@ -110,4 +126,148 @@ $('#due').onclick=()=>{onlyDue=!onlyDue;render()}
 $('#q').oninput=room.onchange=render
 window.onfocus=()=>{if(db)render()}
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js')
+function records(name){
+ return new Promise((resolve,reject)=>{
+  const req=db.transaction(name).objectStore(name).getAll()
+  req.onsuccess=()=>resolve(req.result)
+  req.onerror=()=>reject(req.error)
+ })
+}
+$('#history').onclick=async()=>{
+ const rows=(await records('versions')).filter(p=>!p.deleted).sort((a,b)=>b.changed.localeCompare(a.changed))
+ show('Tidligere versjoner','<p>Gjenoppretting lager en egen kopi. Eksisterende planter beholdes.</p>')
+ if(!rows.length)panel.append('Ingen tidligere versjoner ennå.')
+ for(const p of rows){
+  const b=document.createElement('button')
+  b.textContent=p.plant+' · '+new Date(p.changed).toLocaleString('nb-NO')+' · '+p.entries.length+' notater'
+  b.onclick=()=>{if(confirm('Gjenopprette som ny plante?'))save({...p,id:crypto.randomUUID(),rev:null,plant:p.plant+' (kopi)'})}
+  panel.append(b,document.createElement('hr'))
+ }
+}
+const appKey='mvp1frotrq3x0eg'
+const redirect='https://andu1n91.github.io/PLANTS/'
+const statusLine=$('#status')
+const say=text=>statusLine.textContent=text
+const getSession=()=>JSON.parse(localStorage.getItem('plants.dropbox')||'null')
+const encode=bytes=>btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replaceAll('=','')
+const random=()=>encode(crypto.getRandomValues(new Uint8Array(48)))
+async function connect(){
+ const verifier=random(),state=random()
+ if(location.origin!==new URL(redirect).origin){say('Åpne PLANTS på GitHub Pages for å koble til.');return}
+ const challenge=encode(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier))))
+ sessionStorage.setItem('plants.login',JSON.stringify({verifier,state}))
+ location.assign('https://www.dropbox.com/oauth2/authorize?'+new URLSearchParams({
+ client_id:appKey,response_type:'code',redirect_uri:redirect,token_access_type:'offline',
+ code_challenge_method:'S256',code_challenge:challenge,state,
+ scope:'files.metadata.read files.content.read files.content.write'
+ }))
+}
+async function token(params){
+ const response=await fetch('https://api.dropboxapi.com/oauth2/token',{method:'POST',body:new URLSearchParams({...params,client_id:appKey})})
+ if(!response.ok)throw Error('login')
+ const data=await response.json()
+ return {...data,until:Date.now()+1000*data.expires_in-120000}
+}
+function controls(){
+ const linked=getSession()
+ $('#cloud').innerHTML=linked?'<button id="now">Synkroniser nå</button> <button id="off">Koble fra</button><p>Frakobling beholder lokale data og kopier i Dropbox.</p>':'<p>Koble til samme Dropbox på begge enheter. Alle lokale versjoner, også bilder og tidligere slettede planter i historikken, kopieres til appmappen. Bruk bare din egen enhet.</p><button id="link">Koble til Dropbox</button>'
+ if(linked){
+  $('#now').onclick=sync
+  $('#off').onclick=()=>{localStorage.removeItem('plants.dropbox');location.reload()}
+ }else $('#link').onclick=connect
+}
+async function login(){
+ controls()
+ const query=new URLSearchParams(location.search)
+ if(query.has('code')||query.has('error')){
+  $('#copies').open=true
+  history.replaceState(null,'',redirect)
+  const flow=JSON.parse(sessionStorage.getItem('plants.login')||'null')
+  sessionStorage.removeItem('plants.login')
+  if(!flow||flow.state!==query.get('state')||!query.has('code'))throw Error('login')
+  const auth=await token({grant_type:'authorization_code',code:query.get('code'),code_verifier:flow.verifier,redirect_uri:redirect})
+  const owner=localStorage.getItem('plants.owner')
+  if(!auth.account_id||!auth.refresh_token||owner&&owner!==auth.account_id)throw Error('owner')
+  localStorage.setItem('plants.owner',auth.account_id)
+  localStorage.setItem('plants.dropbox',JSON.stringify(auth))
+  controls()
+ }
+ await sync()
+}
+async function request(auth,method,args,file){
+ if(getSession()?.account_id!==auth.account_id)throw Error('login')
+ const content=method==='download'||method==='upload'
+ const headers={Authorization:'Bearer '+auth.access_token}
+ if(content)headers['Dropbox-API-Arg']=JSON.stringify(args)
+ if(method!=='download')headers['Content-Type']=content?'application/octet-stream':'application/json'
+ const response=await fetch('https://'+(content?'content':'api')+'.dropboxapi.com/2/files/'+method,{
+ method:'POST',headers,body:content?file:JSON.stringify(args),signal:AbortSignal.timeout(90000)})
+ if(!response.ok)throw Error(String(response.status))
+ return response.json()
+}
+const pathOf=p=>'/'+p.rev+'.json'
+function applyVersions(rows){
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction(['versions','plants'],'readwrite')
+  const v=tx.objectStore('versions'),current=tx.objectStore('plants')
+  const all=current.getAll()
+  all.onsuccess=()=>{
+   const latest=new Map(all.result.map(p=>[p.id,p]))
+   for(const p of rows){
+    v.put(p)
+    const old=latest.get(p.id)
+    if(!old||p.changed>old.changed||(p.changed===old.changed&&p.rev>=old.rev)){
+     latest.set(p.id,p);current.put(p)
+    }
+   }
+  }
+  tx.oncomplete=resolve;tx.onabort=()=>reject(Error('quota'))
+ })
+}
+let busy=false,again=false
+async function sync(){
+ if(!db||!getSession())return
+ if(busy){again=true;return}
+ busy=true
+ try{
+  say('Synkroniserer …')
+  let auth=getSession()
+  if(auth.until<Date.now()){
+   const update=await token({grant_type:'refresh_token',refresh_token:auth.refresh_token})
+   if(!getSession())return
+   auth={...auth,...update}
+   localStorage.setItem('plants.dropbox',JSON.stringify(auth))
+  }
+  const remote=new Set()
+  let page=await request(auth,'list_folder',{path:''})
+  while(true){
+   for(const item of page.entries)if(/^\/[a-f0-9-]{36}\.json$/.test(item.path_lower))remote.add(item.path_lower)
+   if(!page.has_more)break
+   page=await request(auth,'list_folder/continue',{cursor:page.cursor})
+  }
+  const local=await records('versions'), known=new Set(local.map(pathOf))
+  const incoming=[]
+  for(const path of remote)if(!known.has(path)){
+   const p=await request(auth,'download',{path})
+   if(pathOf(p)!==path||typeof p.id!=='string'||typeof p.plant!=='string'||!Array.isArray(p.entries)||!Number.isFinite(Date.parse(p.changed)))throw Error('invalid')
+   incoming.push(p)
+  }
+  if(incoming.length){
+   await applyVersions(incoming)
+   plants=(await records('plants')).filter(p=>!p.deleted)
+   render()
+  }
+  for(const p of local)if(!remote.has(pathOf(p)))await request(auth,'upload',{path:pathOf(p),mode:'add',autorename:false},JSON.stringify(p))
+  say('Synkronisert med Dropbox · '+new Date().toLocaleString('nb-NO'))
+ }catch(e){
+  say(e.message==='401'||e.message==='login'?'Koble fra og logg inn igjen.':'Ikke synkronisert. Sjekk nett og lagringsplass. Prøver igjen automatisk.')
+ }finally{
+  busy=false
+  if(again){again=false;sync()}
+ }
+}
+window.addEventListener('online',sync)
+window.addEventListener('focus',sync)
+setInterval(()=>{if(!document.hidden)sync()},60000)
+
 </script></html>
