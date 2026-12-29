@@ -1,5 +1,5 @@
 const scope=self.registration.scope
-const cacheName='plants-v5-'+scope
+const cacheName='plants-v6-'+scope
 self.oninstall=e=>e.waitUntil((async()=>{
  const cache=await caches.open(cacheName)
  await cache.addAll(['./','./index.html','./app.webmanifest','./180.png','./192.png','./512.png'].map(path=>new Request(new URL(path,scope),{cache:'reload'})))
@@ -39,7 +39,7 @@ async function plantsDue(now){
     const cursor=rows.result
     if(!cursor)return resolve(names)
     const p=cursor.value
-    if(!p.deleted&&Date.parse(p.last)+Number(p.days)*86400000<=Date.parse(now))names.push(p.plant)
+    if(!p.deleted&&p.last&&p.days&&Date.parse(p.last)+Number(p.days)*86400000<=Date.parse(now))names.push(p.plant)
     cursor.continue()
    }
   })

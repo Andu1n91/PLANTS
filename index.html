@@ -11,21 +11,21 @@ button,input,select,textarea{font:inherit;color:inherit;border:1px solid #ced8cb
 <section><svg viewBox="0 0 340 300" aria-hidden="true"><g id="leaf"><path fill="#85b389" d="M165 275Q-12 250 41 44Q212 105 165 275"/><path fill="#518768" d="M165 275Q138 157 41 44Q212 105 165 275"/><path fill="none" stroke="#c6df9b" stroke-width="2" d="M165 275Q138 157 41 44M138 190L80 168M111 142L117 110M154 238L88 213"/></g><use href="#leaf" transform="translate(80 -25) rotate(19 165 275)"/><use href="#leaf" transform="translate(400 20) scale(-.86 .95)"/><use href="#leaf" transform="rotate(-29 165 275)"/></svg>
 <small id="stats"></small><h1>Min samling</h1><button id="due"></button></section>
 <nav><input aria-label="Søk" id="q" placeholder="Søk i plantesamlingen" type="search"><select aria-label="Plassering" id="room"></select></nav>
-<details style="margin-bottom:14px"><summary>Vanningsvarsler</summary><p id="alertsInfo">Sjekker varsling …</p><p>Én påminnelse om dagen mellom kl. 08 og 21 hvis planter skal vannes. Plantenavn kan vises på låseskjermen. Varsler bruker siste data på denne enheten.</p><button class="primary" disabled id="alertsToggle">Aktiver varsler</button> <button hidden id="alertsTest">Send testvarsel</button></details><details id="copies"><summary>Sikkerhetskopi og synkronisering · <span id="status">Bare på denne enheten</span></summary><div id="cloud"></div><hr><details><summary>Last ned plantekopi</summary><p>Velg en plante for å lagre en privat JSON-fil med bilde og dagbok. Ved behov kan du laste opp filen uten å endre navnet i Dropbox → Apper → Plantsandstuff.</p><div id="backup"></div></details><br><button id="history">Gjenopprett tidligere versjon</button></details><br><main></main><footer>Lokalt lagret. Koble til Dropbox for sikkerhetskopi. Ved samtidige endringer vises siste tidsstempel per plante. Tidligere versjoner beholdes.
+<details style="margin-bottom:14px"><summary>Vanningsvarsler</summary><p id="alertsInfo">Sjekker varsling …</p><p>Én påminnelse om dagen mellom kl. 08 og 21 hvis planter skal vannes. Plantenavn kan vises på låseskjermen. Varsler bruker siste data på denne enheten.</p><button class="primary" disabled id="alertsToggle">Aktiver varsler</button> <button hidden id="alertsTest">Send testvarsel</button></details><details id="copies"><summary>Sikkerhetskopi og synkronisering · <span id="status">Bare på denne enheten</span></summary><div id="cloud"></div><hr><details><summary>Last ned plantekopi</summary><p>Velg en plante for å lagre en privat JSON-fil med bilde og dagbok. Ved behov kan du laste opp filen uten å endre navnet i Dropbox → Apper → Plantsandstuff.</p><div id="backup"></div></details><br><button id="history">Gjenopprett tidligere versjon</button></details><br><details style="margin-bottom:14px"><summary>Importer planteliste</summary><label>Velg PLANTS-liste (JSON)<input id="importList" type="file" accept=".json"></label><p id="importStatus"></p><button id="commitList" hidden>Importer til samlingen</button></details><main></main><footer>Lokalt lagret. Koble til Dropbox for sikkerhetskopi. Ved samtidige endringer vises siste tidsstempel per plante. Tidligere versjoner beholdes.
 <details><summary>Installer PLANTS</summary><p>Åpne nettadressen i Safari på iPhone og velg Del → Legg til på Hjem-skjermen. I Chrome på Android velger du Legg til på startskjermen i menyen. På PC kan du bruke installasjonsikonet i Chrome eller Edge. Installasjon krever HTTPS eller localhost.</p></details></footer>
 <dialog><div class="row"><h2 id="title"></h2><button id="close" aria-label="Lukk">✕</button></div><div id="panel"></div></dialog>
 <template id="fields"><form>
 <label>Navn<input name="plant" required maxlength="80" pattern=".*\S.*"></label>
-<label>Botanisk navn<input name="species"></label><label>Plantefamilie<input name="family"></label><label>Opphav (artens naturlige utbredelse)<input name="origin"></label><label>Plassering<input name="place" placeholder="Stue"></label>
-<label>Sist vannet<input name="last" type="date" required></label>
-<label>Dager mellom vanninger<input name="days" type="number" min="1" max="365" required value="7"></label>
+<div id="lookupMessage" role="status"></div><div id="suggestions"></div><button type="button" id="onlineLookup">Søk etter navnet i GBIF</button><label>Antall<input type="number" name="quantity" min="1" placeholder="Ukjent"></label><label style="display:flex;gap:10px"><input style="width:auto" type="checkbox" name="uncertain">Usikkert navn</label><label>Botanisk navn<input name="species"></label><label>Plantefamilie<input name="family"></label><label>Opphav (artens naturlige utbredelse)<input name="origin"></label><label>Plassering<input name="place" placeholder="Stue"></label>
+<label>Sist vannet<input name="last" type="date"></label>
+<label>Dager mellom vanninger<input name="days" type="number" min="1" max="365" value="7"></label>
 <label>Stell<textarea name="care" placeholder="Lys, gjødsel og luftfuktighet"></textarea></label>
 <label>Plantebilde<input type="file" accept="image/*"></label>
 <button class="primary">Lagre plante</button></form></template>
 <script>
 const $=s=>document.querySelector(s), main=$('main'), modal=$('dialog'), panel=$('#panel'), room=$('#room')
 const day=()=>{const d=new Date();return new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)}
-const left=p=>Number(p.days)+(Date.parse(p.last)-Date.parse(day()))/86400000
+const left=p=>!p.last||!p.days?Infinity:Number(p.days)+(Date.parse(p.last)-Date.parse(day()))/86400000
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const photo=url=>typeof url==='string'&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(url)?'<img alt="Plantebilde" src="'+url+'">':''
 let plants=[], onlyDue=new URLSearchParams(location.search).has('water'), db
@@ -65,6 +65,116 @@ function save(p,remove=false){
   modal.close();onlyDue=false;room.value='';$('#q').value='';render();sync()
  }
 }
+const reference=[{"species":"Monstera deliciosa","plant":"Monstera deliciosa","family":"Araceae","origin":"Mexico til Guatemala","aliases":["Vindusblad"]},{"species":"Monstera adansonii","plant":"Monstera adansonii","family":"Araceae","origin":"Tropisk Amerika","aliases":["Monkey Mask"]},{"species":"Epipremnum aureum","plant":"Epipremnum aureum","family":"Araceae","origin":"Moorea, Fransk Polynesia","aliases":["Gullranke"]},{"species":"Scindapsus pictus","plant":"Scindapsus pictus","family":"Araceae","origin":"Sørøst-Asia","aliases":["Sølvranke"]},{"species":"Pilea peperomioides","plant":"Pilea peperomioides","family":"Urticaceae","origin":"Kina","aliases":["Elefantøre","Kinesisk pengeplante"]},{"species":"Ficus elastica","plant":"Ficus elastica","family":"Moraceae","origin":"Sør- og Sørøst-Asia","aliases":["Gummifiken"]},{"species":"Ficus lyrata","plant":"Ficus lyrata","family":"Moraceae","origin":"Vest-Afrika","aliases":["Fiolinfiken"]},{"species":"Ficus benjamina","plant":"Ficus benjamina","family":"Moraceae","origin":"Asia og Australia","aliases":["Bjørkefiken"]},{"species":"Dracaena trifasciata","plant":"Dracaena trifasciata","family":"Asparagaceae","origin":"Tropisk Afrika","aliases":["Svigermors tunge","Sansevieria trifasciata"]},{"species":"Dracaena masoniana","plant":"Dracaena masoniana","family":"Asparagaceae","origin":"Den demokratiske republikken Kongo","aliases":["Whale Fin","Sansevieria masoniana"]},{"species":"Chlorophytum comosum","plant":"Chlorophytum comosum","family":"Asparagaceae","origin":"Afrika","aliases":["Grønnrenner"]},{"species":"Zamioculcas zamiifolia","plant":"Zamioculcas zamiifolia","family":"Araceae","origin":"Øst-Afrika","aliases":["Smaragdpalme","ZZ-plante"]},{"species":"Crassula ovata","plant":"Crassula ovata","family":"Crassulaceae","origin":"Sørlige Afrika","aliases":["Pengetre"]},{"species":"Maranta leuconeura","plant":"Maranta leuconeura","family":"Marantaceae","origin":"Brasil","aliases":["Bønneplante"]},{"species":"Anthurium andraeanum","plant":"Anthurium andraeanum","family":"Araceae","origin":"Colombia og Ecuador","aliases":["Flamingoblomst"]},{"species":"Hoya carnosa","plant":"Hoya carnosa","family":"Apocynaceae","origin":"Øst-Asia","aliases":["Porselensblomst"]},{"species":"Stromanthe thalia 'Triostar'","plant":"Stromanthe thalia 'Triostar'","family":"Marantaceae","origin":"Brasil, fra Bahia til Paraná","aliases":["Triostar","Stromanthe triostar"]},{"species":"Ctenanthe lubbersiana 'Golden Mosaic'","plant":"Ctenanthe lubbersiana 'Golden Mosaic'","family":"Marantaceae","origin":"Brasil, Minas Gerais og Santa Catarina","aliases":["Golden Mosaic","Ctenanthe Golden Mosaic"]},{"species":"Monstera deliciosa 'Thai Constellation'","plant":"Monstera deliciosa 'Thai Constellation'","family":"Araceae","origin":"Mexico til Guatemala","aliases":["Thai Constellation","Monstera Thai Constellation"]},{"species":"Philodendron hastatum 'Silver Sword'","plant":"Philodendron hastatum 'Silver Sword'","family":"Araceae","origin":"Sørøst-Brasil","aliases":["Silver Sword"]},{"species":"Philodendron hederaceum","plant":"Philodendron hederaceum","family":"Araceae","origin":"Mexico og tropisk Amerika","aliases":["Hjertefilodendron"]},{"species":"Tradescantia zebrina","plant":"Tradescantia zebrina","family":"Commelinaceae","origin":"Mexico og Mellom-Amerika","aliases":["Sebrablad"]},{"species":"Alocasia zebrina","plant":"Alocasia zebrina","family":"Araceae","origin":"Filippinene","aliases":[]},{"species":"Begonia maculata","plant":"Begonia maculata","family":"Begoniaceae","origin":"Brasil","aliases":["Prikkbegonia"]},{"species":"Ceropegia woodii","plant":"Ceropegia woodii","family":"Apocynaceae","origin":"Sørlige Afrika","aliases":["Hjerteranke"]},{"species":"Peperomia caperata","plant":"Peperomia caperata","family":"Piperaceae","origin":"Sørøst-Brasil","aliases":["Rottehale"]},{"species":"Peperomia obtusifolia","plant":"Peperomia obtusifolia","family":"Piperaceae","origin":"Florida og tropisk Amerika","aliases":[]}]
+
+const norm=s=>String(s||'').toLowerCase().replace(/['’‘]/g,'').trim().replace(/\s+/g,' ')
+function suggestNames(){
+ const form=panel.querySelector('form'),f=form.elements,input=f.namedItem('plant')
+ const out=$('#suggestions'),msg=$('#lookupMessage')
+ const edited=new Set(),generated=new Set()
+ const keys=['species','family','origin']
+ for(const k of keys){
+  if(f[k].value)edited.add(k)
+  f[k].oninput=()=>edited.add(k)
+ }
+ const catalog=new Map()
+ for(const p of [...plants.filter(p=>!p.uncertain).map(p=>({...p,...botanical(p)})),...reference]){
+  if(p.species)catalog.set(norm(p.species),p)
+ }
+ let version=0
+ function fill(p){
+  for(const k of keys)if(!edited.has(k)){
+   f[k].value=p[k]||''
+   generated.add(k)
+  }
+  out.replaceChildren()
+  msg.textContent='Treff · '+p.species+(p.origin?'':' · Opphav ikke registrert')
+ }
+ function buttons(list){
+  for(const p of list.slice(0,6)){
+   const b=document.createElement('button');b.type='button'
+   b.textContent=p.species+' · '+p.family
+   b.style='display:block;text-align:left;width:100%;margin:4px 0;font-size:14px'
+   b.onclick=()=>{version++;input.value=p.plant;fill(p)}
+   out.append(b)
+  }
+ }
+ input.oninput=()=>{
+  version++
+  for(const k of generated)if(!edited.has(k))f[k].value=''
+  msg.textContent='';out.replaceChildren()
+  const q=norm(input.value)
+  if(q.length<2)return
+  const names=p=>[p.plant,p.species,...(p.aliases||[])].map(norm)
+  const list=[...catalog.values()].filter(p=>names(p).some(n=>n.includes(q)))
+  const exact=list.filter(p=>names(p).includes(q)||norm(p.species.split("'")[1])===q)
+  if(exact.length===1)fill(exact[0])
+  else{
+   buttons(list)
+   msg.textContent=list.length?'Velg riktig navn':'Ingen lokale treff. Prøv botanisk navn eller søk i GBIF.'
+  }
+ }
+ $('#onlineLookup').onclick=async()=>{
+  const q=input.value.trim(),id=++version
+  if(q.length<3){msg.textContent='Skriv minst tre bokstaver.';return}
+  msg.textContent='Søker i GBIF …'
+  try{
+   const r=await fetch('https://api.gbif.org/v1/species/suggest?rank=SPECIES&kingdomKey=6&limit=20&q='+encodeURIComponent(q),{referrerPolicy:'no-referrer',signal:AbortSignal.timeout(10000)})
+   if(!r.ok)throw Error()
+   const data=await r.json()
+   if(id!==version||!form.isConnected)return
+   const list=data.filter(p=>p.kingdom==='Plantae'&&p.status==='ACCEPTED'&&p.canonicalName&&p.family).map(p=>catalog.get(norm(p.canonicalName))||{plant:p.canonicalName,species:p.canonicalName,family:p.family})
+   out.replaceChildren();buttons(list)
+   msg.textContent=list.length?'Velg art fra GBIF':'Ingen sikre treff i GBIF.'
+  }catch{if(id===version)msg.textContent='Kunne ikke nå GBIF. Du kan fortsatt skrive selv.'}
+ }
+}
+$('#importList').onchange=async e=>{
+ const file=e.target.files[0],msg=$('#importStatus'),go=$('#commitList')
+ go.hidden=true
+ if(!file)return
+ try{
+  const data=JSON.parse(await file.text())
+  if(!Array.isArray(data)||!data.length)throw Error()
+  const seen=new Set(),batch=[]
+  let updates=0
+  for(const row of data){
+   const p={place:'',days:'',last:'',entries:[],id:crypto.randomUUID(),uncertain:row.uncertain===true}
+   for(const k of ['plant','species','family','origin','quantity','care'])p[k]=String(row[k]??'').trim()
+   if(!p.plant||p.plant.length>80||seen.has(norm(p.plant))||!/^([1-9]\d*)?$/.test(p.quantity))throw Error()
+   seen.add(norm(p.plant))
+   const old=plants.find(x=>norm(x.plant)===norm(p.plant)||p.species&&norm(botanical(x).species)===norm(p.species))
+   if(old){
+    if(old.quantity||!p.quantity)continue
+    batch.push({...old,quantity:p.quantity,care:[old.care,p.care].filter(Boolean).join('\n')})
+    updates++
+   }else batch.push(p)
+  }
+  msg.textContent=(batch.length-updates)+' nye kort · '+updates+' eksisterende får antall · '+batch.filter(p=>p.uncertain).length+' usikre navn. Synkroniseres hvis Dropbox er tilkoblet.'
+  go.hidden=!batch.length
+  go.onclick=async()=>{
+   go.disabled=true
+   const tx=db.transaction(['plants','versions'],'readwrite')
+   const store=tx.objectStore('plants')
+   for(const p of batch){
+    const r=revision(p,false)
+    if(p.rev){
+     const read=store.get(p.id)
+     read.onsuccess=()=>{if(read.result?.rev!==p.rev)tx.abort();else store.put(r)}
+    }else store.add(r)
+    tx.objectStore('versions').add(r)
+   }
+   tx.onabort=()=>{msg.textContent='Ingen endringer. Velg filen på nytt.';go.disabled=false}
+   tx.oncomplete=async()=>{
+    go.hidden=true;go.disabled=false;e.target.value=''
+    plants=(await records('plants')).filter(p=>!p.deleted)
+    msg.textContent=batch.length+' kort lagret på enheten.'
+    render();sync()
+   }
+  }
+ }catch{msg.textContent='Kontroller filformat, plantenavn og antall.'}
+}
+
 function botanical(p){
  const name=p.plant.toLowerCase().replace(/['’‘]/g,'').trim()
  const tri=name==='stromanthe triostar'
@@ -77,7 +187,7 @@ function botanical(p){
 }
 function plantInfo(p){
  const b=botanical(p)
- return '<div style="font-size:15px;line-height:1.65">'+[b.species?'<i>'+esc(b.species)+'</i>':'',b.family?'Familie · '+esc(b.family):'',b.origin?'Opphav · '+esc(b.origin):'',esc(p.place||'')].filter(Boolean).join('<br>')+'</div>'
+ return '<div style="font-size:15px;line-height:1.65">'+[p.uncertain?'<b style="color:#954a15">Usikkert navn</b>':'',p.quantity?esc(p.quantity)+' stk.':'Antall ukjent',b.species&&b.species!==p.plant?'<i>'+esc(b.species)+'</i>':'',b.family?'Familie · '+esc(b.family):'',b.origin?'Opphav · '+esc(b.origin):'',esc(p.place||'')].filter(Boolean).join('<br>')+'</div>'
 }
 function render(){
  checkAlerts()
@@ -99,13 +209,13 @@ function render(){
  const old=room.value, count=plants.filter(p=>left(p)<=0).length
  room.replaceChildren(new Option('Alle rom',''))
  for(const place of new Set(plants.map(p=>p.place).filter(Boolean)))room.add(new Option(place,place,false,place===old))
- $('#stats').textContent=plants.length+' PLANTE'+(plants.length===1?'':'R')+'  ·  '+(room.length-1)+' ROM'
+ $('#stats').textContent=plants.length+' KORT · '+plants.reduce((sum,x)=>sum+(Number(x.quantity)||0),0)+' STK. REGISTRERT'+'  ·  '+(room.length-1)+' ROM'
  $('#due').textContent=onlyDue?'Vis alle planter':'Vanning i dag · '+count
  main.replaceChildren()
  for(const p of [...plants].sort((a,b)=>left(a)-left(b))){
-  if((onlyDue&&left(p)>0)||(room.value&&room.value!==p.place)||![p.plant,p.species,...Object.values(botanical(p))].join(' ').toLowerCase().includes($('#q').value.trim().toLowerCase()))continue
+  if((onlyDue&&left(p)>0)||(room.value&&room.value!==p.place)||![p.plant,p.species,p.uncertain?"usikkert navn":"",...Object.values(botanical(p))].join(' ').toLowerCase().includes($('#q').value.trim().toLowerCase()))continue
   const card=document.createElement('article'), n=left(p)
-  card.innerHTML=photo(p.image)+'<h2>'+esc(p.plant)+'</h2>'+plantInfo(p)+'<p class="'+(n<=0?'due':'')+'">'+(n<0?(-n)+' dager på etterskudd':n===0?'Vannes i dag':n===1?'Vannes i morgen':'Vannes om '+n+' dager')+'</p><div class="row"><button>Detaljer</button><button class="primary">Vannet i dag</button></div>'
+  card.innerHTML=photo(p.image)+'<h2>'+esc(p.plant)+'</h2>'+plantInfo(p)+'<p class="'+(n<=0?'due':'')+'">'+(n===Infinity?'Ingen vanningsplan':n<0?(-n)+' dager på etterskudd':n===0?'Vannes i dag':n===1?'Vannes i morgen':'Vannes om '+n+' dager')+'</p><div class="row"><button>Detaljer</button><button class="primary">Vannet i dag</button></div>'
   card.querySelector('button').onclick=()=>details(p)
   const water=card.querySelector('.primary')
   water.disabled=p.last===day()
@@ -131,7 +241,7 @@ function submit(action){
  const form=panel.querySelector('form')
  form.onsubmit=async e=>{
   e.preventDefault()
-  const button=form.querySelector('button')
+  const button=form.querySelector('button:not([type=button])')
   button.disabled=true
   try{await action(Object.fromEntries(new FormData(form)),form.querySelector('[type=file]').files[0])}
   catch{alert('Kunne ikke lagre. Prøv et annet bilde.')}
@@ -143,10 +253,12 @@ function edit(p={id:crypto.randomUUID(),last:day(),entries:[]}){
  show(p.plant?'Rediger plante':'Ny plante',$('#fields').innerHTML)
  panel.querySelector('[name=last]').max=day()
  for(const input of panel.querySelectorAll('[name]'))if(p[input.name]!=null)input.value=p[input.name]
- submit(async(data,file)=>save({...p,...data,plant:data.plant.trim(),place:data.place.trim(),image:await picture(file,p.image)}))
+ panel.querySelector("[name=uncertain]").checked=!!p.uncertain
+ suggestNames()
+ submit(async(data,file)=>save({...p,...data,uncertain:!!data.uncertain,plant:data.plant.trim(),place:data.place.trim(),image:await picture(file,p.image)}))
 }
 function details(p){
- show(p.plant,photo(p.image)+plantInfo(p)+'<p>Sist vannet '+esc(p.last)+' · Intervall i dager ' +esc(p.days)+'</p><pre>'+esc(p.care)+'</pre><div class="row"><button id="edit">Rediger</button><button id="delete">Slett plante</button></div><hr><h2>Vekstdagbok</h2><form><label>Nytt notat<textarea name="note" required></textarea></label><input type="file" aria-label="Dagbokbilde" accept="image/*"><p><button class="primary">Lagre notat</button></p></form>'+p.entries.map(e=>'<hr>'+esc(e.date)+'<pre>'+esc(e.note)+'</pre>'+photo(e.image)).join(''))
+ show(p.plant,photo(p.image)+plantInfo(p)+'<p>Sist vannet '+esc(p.last||"ikke registrert")+' · Intervall i dager ' +esc(p.days||"ikke registrert")+'</p><pre>'+esc(p.care)+'</pre><div class="row"><button id="edit">Rediger</button><button id="delete">Slett plante</button></div><hr><h2>Vekstdagbok</h2><form><label>Nytt notat<textarea name="note" required></textarea></label><input type="file" aria-label="Dagbokbilde" accept="image/*"><p><button class="primary">Lagre notat</button></p></form>'+p.entries.map(e=>'<hr>'+esc(e.date)+'<pre>'+esc(e.note)+'</pre>'+photo(e.image)).join(''))
  $('#edit').onclick=()=>edit(p)
  $('#delete').onclick=()=>{if(confirm('Fjerne planten? Du kan gjenopprette den fra versjonshistorikken.'))save(p,true)}
  submit(async(data,file)=>save({...p,entries:[{...data,date:day(),image:await picture(file)},...p.entries]}))
