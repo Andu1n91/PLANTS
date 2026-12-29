@@ -5,13 +5,13 @@
 <link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="180.png">
 <style>
 *{box-sizing:border-box}body{margin:auto;max-width:1110px;padding:24px 5% 60px;background:#f8f8f2;color:#183e34;font:16px/1.5 system-ui}header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}strong{letter-spacing:4px}strong:before{content:'◒';color:#719340;margin-right:8px}
-button,input,select,textarea{font:inherit;color:inherit;border:1px solid #ced8cb;border-radius:13px;background:white;padding:11px 15px;max-width:100%;min-width:0}button{cursor:pointer;font-weight:600}button:hover{border-color:#427c5f}.primary{background:#184e40;color:white;border:0}section{position:relative;isolation:isolate;overflow:hidden;background:#184e40;color:#fff;padding:clamp(21px,5vw,55px);border-radius:26px;margin:26px 0}svg{position:absolute;right:-30px;bottom:-40px;height:120%;z-index:-1}h1,h2{font:normal clamp(34px,5vw,56px) Georgia;margin:12px 0 22px}h2{font-size:29px;margin:8px 0}small{letter-spacing:2px;font-size:12px;font-weight:bold;color:#def0ac}section button{background:#def0ac;border:none;color:#184e40}nav{justify-content:start;margin-bottom:20px}nav input{flex:1 1 200px}main{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(255px,100%),1fr));gap:18px}article,aside{background:white;border-radius:21px;padding:19px;overflow-wrap:anywhere}aside{grid-column:1/-1;text-align:center;padding:40px 14px}img{width:100%;max-height:410px;object-fit:cover;border-radius:14px}article img{height:205px}p,footer{color:#53675d}footer{margin-top:26px;font-size:14px}.due{color:#96411a;font-weight:bold}dialog{color:inherit;width:min(510px,95%);border:none;border-radius:22px;padding:24px}dialog::backdrop{background:#102b23aa}label{display:block;margin:12px 0}label>*{display:block;width:100%;margin-top:4px}pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere}hr{border:0;border-top:1px solid #d9dfd6;margin:22px 0}summary{cursor:pointer}button:disabled{opacity:.55}@media(max-width:700px){svg{opacity:.36;right:-110px}body{padding:18px 4%}nav>*{flex:auto}button{padding:11px}strong{letter-spacing:2px}}
+button,input,select,textarea{font:inherit;color:inherit;border:1px solid #ced8cb;border-radius:13px;background:white;padding:11px 15px;max-width:100%;min-width:0}button{cursor:pointer;font-weight:600}button:hover{border-color:#427c5f}.primary{background:#184e40;color:white;border:0}section{position:relative;isolation:isolate;overflow:hidden;background:#184e40;color:#fff;padding:clamp(21px,5vw,55px);border-radius:26px;margin:26px 0}svg{position:absolute;right:-30px;bottom:-40px;height:120%;z-index:-1}h1,h2{font:normal clamp(34px,5vw,56px) Georgia;margin:12px 0 22px}h2{font-size:29px;margin:8px 0}small{letter-spacing:2px;font-size:12px;font-weight:bold;color:#def0ac}section button{background:#def0ac;border:none;color:#184e40}nav{justify-content:start;margin-bottom:20px}nav input{flex:1 1 200px}main{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(255px,100%),1fr));gap:18px}article,aside{background:white;border-radius:21px;padding:19px;overflow-wrap:anywhere}aside{grid-column:1/-1;text-align:center;padding:40px 14px}img{width:100%;max-height:410px;object-fit:cover;border-radius:14px}article img{height:205px}article{content-visibility:auto;contain-intrinsic-size:auto 500px}p,footer{color:#53675d}footer{margin-top:26px;font-size:14px}.due{color:#96411a;font-weight:bold}dialog{color:inherit;width:min(510px,95%);border:none;border-radius:22px;padding:24px}dialog::backdrop{background:#102b23aa}label{display:block;margin:12px 0}label>*{display:block;width:100%;margin-top:4px}pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere}hr{border:0;border-top:1px solid #d9dfd6;margin:22px 0}summary{cursor:pointer}button:disabled{opacity:.55}@media(max-width:700px){svg{opacity:.36;right:-110px}body{padding:18px 4%}nav>*{flex:auto}button{padding:11px}strong{letter-spacing:2px}}
 </style>
 <header><strong>PLANTS</strong><button id="add" class="primary">＋ Ny plante</button></header>
 <section><svg viewBox="0 0 340 300" aria-hidden="true"><g id="leaf"><path fill="#85b389" d="M165 275Q-12 250 41 44Q212 105 165 275"/><path fill="#518768" d="M165 275Q138 157 41 44Q212 105 165 275"/><path fill="none" stroke="#c6df9b" stroke-width="2" d="M165 275Q138 157 41 44M138 190L80 168M111 142L117 110M154 238L88 213"/></g><use href="#leaf" transform="translate(80 -25) rotate(19 165 275)"/><use href="#leaf" transform="translate(400 20) scale(-.86 .95)"/><use href="#leaf" transform="rotate(-29 165 275)"/></svg>
 <small id="stats"></small><h1>Min samling</h1><button id="due"></button></section>
 <nav><input aria-label="Søk" id="q" placeholder="Søk i plantesamlingen" type="search"><select aria-label="Plassering" id="room"></select></nav>
-<details style="margin-bottom:14px"><summary>Vanningsvarsler</summary><p id="alertsInfo">Sjekker varsling …</p><p>Én påminnelse om dagen mellom kl. 08 og 21 hvis planter skal vannes. Plantenavn kan vises på låseskjermen. Varsler bruker siste data på denne enheten.</p><button class="primary" disabled id="alertsToggle">Aktiver varsler</button> <button hidden id="alertsTest">Send testvarsel</button></details><details id="copies"><summary>Sikkerhetskopi og synkronisering · <span id="status">Bare på denne enheten</span></summary><div id="cloud"></div><hr><details><summary>Last ned plantekopi</summary><p>Velg en plante for å lagre en privat JSON-fil med bilde og dagbok. Ved behov kan du laste opp filen uten å endre navnet i Dropbox → Apper → Plantsandstuff.</p><div id="backup"></div></details><br><button id="history">Gjenopprett tidligere versjon</button></details><br><details style="margin-bottom:14px"><summary>Importer planteliste</summary><label>Velg PLANTS-liste (JSON)<input id="importList" type="file" accept=".json"></label><p id="importStatus"></p><button id="commitList" hidden>Importer til samlingen</button></details><main></main><footer>Lokalt lagret. Koble til Dropbox for sikkerhetskopi. Ved samtidige endringer vises siste tidsstempel per plante. Tidligere versjoner beholdes.
+<details style="margin-bottom:14px"><summary>Vanningsvarsler</summary><p id="alertsInfo">Sjekker varsling …</p><p>Én påminnelse om dagen mellom kl. 08 og 21 hvis planter skal vannes. Plantenavn kan vises på låseskjermen. Varsler bruker siste data på denne enheten.</p><button class="primary" disabled id="alertsToggle">Aktiver varsler</button> <button hidden id="alertsTest">Send testvarsel</button></details><details id="copies"><summary>Sikkerhetskopi og synkronisering · <span id="status">Bare på denne enheten</span></summary><div id="cloud"></div><hr><details><summary>Last ned plantekopi</summary><p>Velg en plante for å lagre en privat JSON-fil med bilde og dagbok. Ved behov kan du laste opp filen uten å endre navnet i Dropbox → Apper → Plantsandstuff.</p><div id="backup"></div></details><br><button id="history">Gjenopprett tidligere versjon</button></details><br><details style="margin-bottom:14px"><summary>Importer planteliste eller bilder</summary><label>Velg PLANTS-liste (JSON)<input id="importList" type="file" accept=".json"></label><p id="importStatus"></p><button id="commitList" hidden>Importer til samlingen</button></details><main></main><footer>Lokalt lagret. Koble til Dropbox for sikkerhetskopi. Ved samtidige endringer vises siste tidsstempel per plante. Tidligere versjoner beholdes.
 <details><summary>Installer PLANTS</summary><p>Åpne nettadressen i Safari på iPhone og velg Del → Legg til på Hjem-skjermen. I Chrome på Android velger du Legg til på startskjermen i menyen. På PC kan du bruke installasjonsikonet i Chrome eller Edge. Installasjon krever HTTPS eller localhost.</p></details></footer>
 <dialog><div class="row"><h2 id="title"></h2><button id="close" aria-label="Lukk">✕</button></div><div id="panel"></div></dialog>
 <template id="fields"><form>
@@ -136,6 +136,7 @@ $('#importList').onchange=async e=>{
  try{
   const data=JSON.parse(await file.text())
   if(!Array.isArray(data)||!data.length)throw Error()
+  const pictures=data.every(row=>row.reference&&row.plant)
   const seen=new Set(),batch=[]
   let updates=0
   for(const row of data){
@@ -143,14 +144,20 @@ $('#importList').onchange=async e=>{
    for(const k of ['plant','species','family','origin','quantity','care'])p[k]=String(row[k]??'').trim()
    if(!p.plant||p.plant.length>80||seen.has(norm(p.plant))||!/^([1-9]\d*)?$/.test(p.quantity))throw Error()
    seen.add(norm(p.plant))
-   const old=plants.find(x=>norm(x.plant)===norm(p.plant)||p.species&&norm(botanical(x).species)===norm(p.species))
+   const old=plants.find(x=>norm(x.plant)===norm(p.plant)||!pictures&&p.species&&norm(botanical(x).species)===norm(p.species))
+   if(pictures){
+    if(!old||old.image||old.reference||!photo(row.reference.image))continue
+    batch.push({...old,reference:row.reference})
+    updates++
+    continue
+   }
    if(old){
     if(old.quantity||!p.quantity)continue
     batch.push({...old,quantity:p.quantity,care:[old.care,p.care].filter(Boolean).join('\n')})
     updates++
    }else batch.push(p)
   }
-  msg.textContent=(batch.length-updates)+' nye kort · '+updates+' eksisterende får antall · '+batch.filter(p=>p.uncertain).length+' usikre navn. Synkroniseres hvis Dropbox er tilkoblet.'
+  msg.textContent=pictures?batch.length+' referansebilder på eksisterende kort. Egne bilder beholdes. Synkroniseres med Dropbox hvis tilkoblet.':(batch.length-updates)+' nye kort · '+updates+' eksisterende får antall · '+batch.filter(p=>p.uncertain).length+' usikre navn. Synkroniseres hvis Dropbox er tilkoblet.'
   go.hidden=!batch.length
   go.onclick=async()=>{
    go.disabled=true
@@ -185,6 +192,21 @@ function botanical(p){
  return {species:p.family===undefined&&known&&(!p.species||['stromanthe sanguinea','ctenanthe marantaceae'].includes(p.species.toLowerCase()))?species:p.species,
  family:p.family??(known?'Marantaceae':''),origin:p.origin??origin}
 }
+function referencePhoto(p){
+ if(p.image)return photo(p.image)
+ const ref=p.reference
+ if(!ref)return ''
+ const link=(url,label)=>{try{
+  const u=new URL(url)
+  if(u.protocol==='https:'&&['commons.wikimedia.org','www.inaturalist.org','creativecommons.org'].includes(u.hostname))
+   return '<a target="_blank" rel="noopener noreferrer" style="color:inherit" href="'+esc(u.href).replaceAll('"','%22')+'">'+esc(label)+'</a>'
+ }catch{}
+ return esc(label)}
+ const image=photo(ref.image).replace('alt="Plantebilde"','loading="lazy" alt="Referansebilde"')
+ if(!image)return ''
+ return image+'<details style="font-size:13px;color:#476454;margin:3px 0 12px;overflow-wrap:anywhere"><summary>'+esc(ref.label)+' · Kilde</summary>'+link(ref.src,ref.title)+'<br>'+esc(ref.by)+' · '+link(ref.link,ref.license)+'</details>'
+}
+
 function plantInfo(p){
  const b=botanical(p)
  return '<div style="font-size:15px;line-height:1.65">'+[p.uncertain?'<b style="color:#954a15">Usikkert navn</b>':'',p.quantity?esc(p.quantity)+' stk.':'Antall ukjent',b.species&&b.species!==p.plant?'<i>'+esc(b.species)+'</i>':'',b.family?'Familie · '+esc(b.family):'',b.origin?'Opphav · '+esc(b.origin):'',esc(p.place||'')].filter(Boolean).join('<br>')+'</div>'
@@ -215,7 +237,7 @@ function render(){
  for(const p of [...plants].sort((a,b)=>left(a)-left(b))){
   if((onlyDue&&left(p)>0)||(room.value&&room.value!==p.place)||![p.plant,p.species,p.uncertain?"usikkert navn":"",...Object.values(botanical(p))].join(' ').toLowerCase().includes($('#q').value.trim().toLowerCase()))continue
   const card=document.createElement('article'), n=left(p)
-  card.innerHTML=photo(p.image)+'<h2>'+esc(p.plant)+'</h2>'+plantInfo(p)+'<p class="'+(n<=0?'due':'')+'">'+(n===Infinity?'Ingen vanningsplan':n<0?(-n)+' dager på etterskudd':n===0?'Vannes i dag':n===1?'Vannes i morgen':'Vannes om '+n+' dager')+'</p><div class="row"><button>Detaljer</button><button class="primary">Vannet i dag</button></div>'
+  card.innerHTML=referencePhoto(p)+'<h2>'+esc(p.plant)+'</h2>'+plantInfo(p)+'<p class="'+(n<=0?'due':'')+'">'+(n===Infinity?'Ingen vanningsplan':n<0?(-n)+' dager på etterskudd':n===0?'Vannes i dag':n===1?'Vannes i morgen':'Vannes om '+n+' dager')+'</p><div class="row"><button>Detaljer</button><button class="primary">Vannet i dag</button></div>'
   card.querySelector('button').onclick=()=>details(p)
   const water=card.querySelector('.primary')
   water.disabled=p.last===day()
@@ -258,7 +280,7 @@ function edit(p={id:crypto.randomUUID(),last:day(),entries:[]}){
  submit(async(data,file)=>save({...p,...data,uncertain:!!data.uncertain,plant:data.plant.trim(),place:data.place.trim(),image:await picture(file,p.image)}))
 }
 function details(p){
- show(p.plant,photo(p.image)+plantInfo(p)+'<p>Sist vannet '+esc(p.last||"ikke registrert")+' · Intervall i dager ' +esc(p.days||"ikke registrert")+'</p><pre>'+esc(p.care)+'</pre><div class="row"><button id="edit">Rediger</button><button id="delete">Slett plante</button></div><hr><h2>Vekstdagbok</h2><form><label>Nytt notat<textarea name="note" required></textarea></label><input type="file" aria-label="Dagbokbilde" accept="image/*"><p><button class="primary">Lagre notat</button></p></form>'+p.entries.map(e=>'<hr>'+esc(e.date)+'<pre>'+esc(e.note)+'</pre>'+photo(e.image)).join(''))
+ show(p.plant,referencePhoto(p)+plantInfo(p)+'<p>Sist vannet '+esc(p.last||"ikke registrert")+' · Intervall i dager ' +esc(p.days||"ikke registrert")+'</p><pre>'+esc(p.care)+'</pre><div class="row"><button id="edit">Rediger</button><button id="delete">Slett plante</button></div><hr><h2>Vekstdagbok</h2><form><label>Nytt notat<textarea name="note" required></textarea></label><input type="file" aria-label="Dagbokbilde" accept="image/*"><p><button class="primary">Lagre notat</button></p></form>'+p.entries.map(e=>'<hr>'+esc(e.date)+'<pre>'+esc(e.note)+'</pre>'+photo(e.image)).join(''))
  $('#edit').onclick=()=>edit(p)
  $('#delete').onclick=()=>{if(confirm('Fjerne planten? Du kan gjenopprette den fra versjonshistorikken.'))save(p,true)}
  submit(async(data,file)=>save({...p,entries:[{...data,date:day(),image:await picture(file)},...p.entries]}))
@@ -398,18 +420,20 @@ async function sync(){
   const local=await records('versions'), known=new Set(local.map(pathOf))
   stage='Nedlasting'
   const incoming=[]
+  let received=0
   for(const path of remote)if(!known.has(path)){
+   say('Henter fra Dropbox · '+(++received))
    const p=await request(auth,'download',{path})
    if(pathOf(p)!==path||typeof p.id!=='string'||typeof p.plant!=='string'||!Array.isArray(p.entries)||!Number.isFinite(Date.parse(p.changed)))throw Error('invalid')
    incoming.push(p)
   }
   if(incoming.length)await applyVersions(incoming)
-  plants=(await records('plants')).filter(p=>!p.deleted)
-  render()
+  const fresh=(await records('plants')).filter(p=>!p.deleted)
+  if(fresh.length!==plants.length||fresh.some(p=>!plants.some(x=>x.rev===p.rev))){plants=fresh;render()}
   stage='Opplasting'
   const missing=local.filter(p=>!remote.has(pathOf(p)))
   for(const p of missing){
-   say('Laster opp '+p.plant+' …')
+   say('Laster opp '+(missing.indexOf(p)+1)+' av '+missing.length+' · '+p.plant+' …')
    await request(auth,'upload',{path:pathOf(p),mode:'add',autorename:false},JSON.stringify(p))
   }
   stage='Kontroll av sikkerhetskopi'
