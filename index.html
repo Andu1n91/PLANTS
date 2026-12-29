@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="nb"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PLANTS · Min samling</title>
+<meta name="theme-color" content="#184e40">
+<link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="180.png">
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1110px;padding:24px 5% 60px;background:#f8f8f2;color:#183e34;font:16px/1.5 system-ui}header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}strong{letter-spacing:4px}strong:before{content:'◒';color:#719340;margin-right:8px}
+button,input,select,textarea{font:inherit;color:inherit;border:1px solid #ced8cb;border-radius:13px;background:white;padding:11px 15px;max-width:100%;min-width:0}button{cursor:pointer;font-weight:600}button:hover{border-color:#427c5f}.primary{background:#184e40;color:white;border:0}section{position:relative;isolation:isolate;overflow:hidden;background:#184e40;color:#fff;padding:clamp(21px,5vw,55px);border-radius:26px;margin:26px 0}svg{position:absolute;right:-30px;bottom:-40px;height:120%;z-index:-1}h1,h2{font:normal clamp(34px,5vw,56px) Georgia;margin:12px 0 22px}h2{font-size:29px;margin:8px 0}small{letter-spacing:2px;font-size:12px;font-weight:bold;color:#def0ac}section button{background:#def0ac;border:none;color:#184e40}nav{justify-content:start;margin-bottom:20px}nav input{flex:1 1 200px}main{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(255px,100%),1fr));gap:18px}article,aside{background:white;border-radius:21px;padding:19px;overflow-wrap:anywhere}aside{grid-column:1/-1;text-align:center;padding:40px 14px}img{width:100%;max-height:410px;object-fit:cover;border-radius:14px}article img{height:205px}p,footer{color:#53675d}footer{margin-top:26px;font-size:14px}.due{color:#96411a;font-weight:bold}dialog{color:inherit;width:min(510px,95%);border:none;border-radius:22px;padding:24px}dialog::backdrop{background:#102b23aa}label{display:block;margin:12px 0}label>*{display:block;width:100%;margin-top:4px}pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere}hr{border:0;border-top:1px solid #d9dfd6;margin:22px 0}summary{cursor:pointer}button:disabled{opacity:.55}@media(max-width:700px){svg{opacity:.36;right:-110px}body{padding:18px 4%}nav>*{flex:auto}button{padding:11px}strong{letter-spacing:2px}}
+</style>
+<header><strong>PLANTS</strong><button id="add" class="primary">＋ Ny plante</button></header>
+<section><svg viewBox="0 0 340 300" aria-hidden="true"><g id="leaf"><path fill="#85b389" d="M165 275Q-12 250 41 44Q212 105 165 275"/><path fill="#518768" d="M165 275Q138 157 41 44Q212 105 165 275"/><path fill="none" stroke="#c6df9b" stroke-width="2" d="M165 275Q138 157 41 44M138 190L80 168M111 142L117 110M154 238L88 213"/></g><use href="#leaf" transform="translate(80 -25) rotate(19 165 275)"/><use href="#leaf" transform="translate(400 20) scale(-.86 .95)"/><use href="#leaf" transform="rotate(-29 165 275)"/></svg>
+<small id="stats"></small><h1>Min samling</h1><button id="due"></button></section>
+<nav><input aria-label="Søk" id="q" placeholder="Søk etter navn eller art" type="search"><select aria-label="Plassering" id="room"></select></nav>
+<main></main><footer>Lagres kun i denne nettleseren på denne enheten. Sletting av nettstedsdata fjerner samlingen.
+<details><summary>Installer PLANTS</summary><p>Åpne nettadressen i Safari på iPhone og velg Del → Legg til på Hjem-skjermen. I Chrome på Android velger du Legg til på startskjermen i menyen. På PC kan du bruke installasjonsikonet i Chrome eller Edge. Installasjon krever HTTPS eller localhost.</p></details></footer>
+<dialog><div class="row"><h2 id="title"></h2><button id="close" aria-label="Lukk">✕</button></div><div id="panel"></div></dialog>
+<template id="fields"><form>
+<label>Navn<input name="plant" required maxlength="80" pattern=".*\S.*"></label>
+<label>Art<input name="species"></label><label>Plassering<input name="place" placeholder="Stue"></label>
+<label>Sist vannet<input name="last" type="date" required></label>
+<label>Dager mellom vanninger<input name="days" type="number" min="1" max="365" required value="7"></label>
+<label>Stell<textarea name="care" placeholder="Lys, gjødsel og luftfuktighet"></textarea></label>
+<label>Plantebilde<input type="file" accept="image/*"></label>
+<button class="primary">Lagre plante</button></form></template>
+<script>
+const $=s=>document.querySelector(s), main=$('main'), modal=$('dialog'), panel=$('#panel'), room=$('#room')
+const day=()=>{const d=new Date();return new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)}
+const left=p=>Number(p.days)+(Date.parse(p.last)-Date.parse(day()))/86400000
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const photo=url=>url?'<img alt="Plantebilde" src="'+url+'">':''
+let plants=[], onlyDue=false, db
+const openDB=indexedDB.open('plants-collection-v1',1)
+openDB.onupgradeneeded=()=>openDB.result.createObjectStore('plants',{keyPath:'id'})
+$('#add').disabled=true
+openDB.onerror=()=>main.textContent='Kunne ikke åpne lageret. Tillat nettstedsdata og prøv igjen.'
+openDB.onsuccess=()=>{
+ db=openDB.result
+ const read=db.transaction('plants').objectStore('plants').getAll()
+ read.onerror=openDB.onerror
+ read.onsuccess=()=>{plants=read.result;$('#add').disabled=false;render()}
+}
+function save(p,remove=false){
+ const tx=db.transaction('plants','readwrite'), store=tx.objectStore('plants')
+ if(remove)store.delete(p.id);else store.put(p)
+ tx.onabort=()=>alert('Kunne ikke lagre. Sjekk ledig plass.')
+ tx.oncomplete=()=>{
+  plants=plants.filter(x=>x.id!==p.id)
+  if(!remove)plants.push(p)
+  modal.close();onlyDue=false;room.value='';$('#q').value='';render()
+ }
+}
+function render(){
+ const old=room.value, count=plants.filter(p=>left(p)<=0).length
+ room.replaceChildren(new Option('Alle rom',''))
+ for(const place of new Set(plants.map(p=>p.place).filter(Boolean)))room.add(new Option(place,place,false,place===old))
+ $('#stats').textContent=plants.length+' PLANTE'+(plants.length===1?'':'R')+'  ·  '+(room.length-1)+' ROM'
+ $('#due').textContent=onlyDue?'Vis alle planter':'Vanning i dag · '+count
+ main.replaceChildren()
+ for(const p of [...plants].sort((a,b)=>left(a)-left(b))){
+  if((onlyDue&&left(p)>0)||(room.value&&room.value!==p.place)||![p.plant,p.species].join(' ').toLowerCase().includes($('#q').value.trim().toLowerCase()))continue
+  const card=document.createElement('article'), n=left(p)
+  card.innerHTML=photo(p.image)+'<h2>'+esc(p.plant)+'</h2>'+esc([p.species,p.place].filter(Boolean).join(' · '))+'<p class="'+(n<=0?'due':'')+'">'+(n<0?(-n)+' dager på etterskudd':n===0?'Vannes i dag':n===1?'Vannes i morgen':'Vannes om '+n+' dager')+'</p><div class="row"><button>Detaljer</button><button class="primary">Vannet i dag</button></div>'
+  card.querySelector('button').onclick=()=>details(p)
+  const water=card.querySelector('.primary')
+  water.disabled=p.last===day()
+  water.onclick=()=>save({...p,last:day()})
+  main.append(card)
+ }
+ if(!main.children.length)main.innerHTML=plants.length?'<aside>Ingen planter passer til filteret.</aside>':'<aside><h2>Din første plante</h2><p>Legg til et bilde og velg hvor ofte planten skal vannes.</p><button>＋ Legg til plante</button></aside>'
+ if(!plants.length)main.querySelector('button').onclick=()=>edit()
+}
+async function picture(file,fallback){
+ if(!file)return fallback
+ const bitmap=await createImageBitmap(file), c=document.createElement('canvas'), scale=Math.min(1,1280/Math.max(bitmap.width,bitmap.height))
+ c.width=bitmap.width*scale;c.height=bitmap.height*scale
+ c.getContext('2d').drawImage(bitmap,0,0,c.width,c.height);bitmap.close()
+ return c.toDataURL('image/jpeg',.82)
+}
+function show(title,html){
+ $('#title').textContent=title;panel.innerHTML=html
+ if(!modal.open)modal.showModal()
+ modal.scrollTop=0
+}
+function submit(action){
+ const form=panel.querySelector('form')
+ form.onsubmit=async e=>{
+  e.preventDefault()
+  const button=form.querySelector('button')
+  button.disabled=true
+  try{await action(Object.fromEntries(new FormData(form)),form.querySelector('[type=file]').files[0])}
+  catch{alert('Kunne ikke lagre. Prøv et annet bilde.')}
+  finally{button.disabled=false}
+ }
+}
+function edit(p={id:crypto.randomUUID(),last:day(),entries:[]}){
+ show(p.plant?'Rediger plante':'Ny plante',$('#fields').innerHTML)
+ panel.querySelector('[name=last]').max=day()
+ for(const input of panel.querySelectorAll('[name]'))if(p[input.name]!=null)input.value=p[input.name]
+ submit(async(data,file)=>save({...p,...data,plant:data.plant.trim(),place:data.place.trim(),image:await picture(file,p.image)}))
+}
+function details(p){
+ show(p.plant,photo(p.image)+'<p>Sist vannet '+esc(p.last)+' · Intervall i dager '+p.days+'</p><pre>'+esc(p.care)+'</pre><div class="row"><button id="edit">Rediger</button><button id="delete">Slett plante</button></div><hr><h2>Vekstdagbok</h2><form><label>Nytt notat<textarea name="note" required></textarea></label><input type="file" aria-label="Dagbokbilde" accept="image/*"><p><button class="primary">Lagre notat</button></p></form>'+p.entries.map(e=>'<hr>'+e.date+'<pre>'+esc(e.note)+'</pre>'+photo(e.image)).join(''))
+ $('#edit').onclick=()=>edit(p)
+ $('#delete').onclick=()=>{if(confirm('Slette planten og hele dagboken?'))save(p,true)}
+ submit(async(data,file)=>save({...p,entries:[{...data,date:day(),image:await picture(file)},...p.entries]}))
+}
+$('#add').onclick=()=>edit()
+$('#close').onclick=()=>modal.close()
+$('#due').onclick=()=>{onlyDue=!onlyDue;render()}
+$('#q').oninput=room.onchange=render
+window.onfocus=()=>{if(db)render()}
+if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js')
+</script></html>
