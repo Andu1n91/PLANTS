@@ -230,6 +230,85 @@ for(const [family,list] of Object.entries(families)){
  const [order,...names]=list.split(' ')
  for(const genus of names)genera.set(norm(genus),{genus,family,order})
 }
+const pedigrees={
+ "peperomia hope": [
+  "https://patents.google.com/patent/USPP24794P3/en",
+  "Peperomia deppeana × Peperomia quadrifolia",
+  "Frøforelder først, pollenforelder sist."
+ ],
+ "aglaonema white lance": [
+  "https://patents.justia.com/patent/PP11053",
+  "‘Bayonet’ × ‘Ernesto’s Favorite’",
+  "‘Bayonet’ var frøforelder. Krysningen ble gjort i 1988."
+ ],
+ "aglaonema cutlass": [
+  "https://patents.google.com/patent/USPP22940P2/en",
+  "",
+  "Mulig krysning · Hvis planten er ‘Muklass’, er foreldrene ‘Silver Ribbons’ × Aglaonema stenophyllum f. linearifolium. Sortsregisteret knytter Cutlass til foredlerkoden Muklass. Identiteten til planten din er ikke bekreftet.",
+  "https://agronom.cc/en/sorta/aglaonema-commutatum-aglao-cph/cutlass"
+ ],
+ "philodendron ring of fire": [
+  "https://www.ecuagenera.de/en/collections/philodendron-botanische-arten-und-hybriden/products/phil-ring-of-fire",
+  "",
+  "Ubekreftet forslag · Philodendron tortum × Philodendron wendlandii. Foredlerens dokumentasjon mangler."
+ ],
+ "hoya noona": [
+  "https://treasurecoast-fl.com/plants/hoya/cultivars/noona/",
+  "",
+  "Ubekreftet forslag · Hoya davidcummingii × Hoya heuschkeliana. Ingen bekreftet foredlingshistorikk funnet."
+ ],
+ "hoya rangsan splash": [
+  "https://gardinonursery.com/product/hoya-rangsan-2/",
+  "",
+  "Hoya latifolia nevnes som mulig forelder til ‘Rangsan’. Den andre forelderen og opphavet til Splash-formen er uavklart."
+ ],
+ "philodendron green princess": [
+  "https://www.ahs.ac.cn/EN/Y2022/V49/IS1/153",
+  "",
+  "Den publiserte ‘Green Princess’ ble valgt ut fra en mutasjon av ‘Hongyun Con-go’. Handelsnavnet alene bekrefter ikke at dette er samme plante."
+ ],
+ "philodendron hederaceum brasil": [
+  "https://patents.google.com/patent/USPP12956P2/en",
+  "",
+  "Spontan mutasjon av et ikke navngitt utvalg av Philodendron scandens oxycardium, ifølge patentet."
+ ],
+ "spathiphyllum domino": [
+  "https://patents.google.com/patent/USPP9944P/en",
+  "",
+  "Spontan mutasjon av Spathiphyllum ‘Daniel’."
+ ],
+ "calathea roseopicta rosy": [
+  "https://patentimages.storage.googleapis.com/54/63/e6/0abf87e68640eb/USPP8836.pdf#page=1",
+  "",
+  "Spontan mutasjon blant planter av Goeppertia roseopicta, funnet i Florida i 1990."
+ ],
+ "stromanthe thalia magic star": [
+  "https://www.ipaustralia.gov.au/tools-and-research/professional-resources/ip-rights-journals/~/-/media/Project/IPA/IPAustralia/PDF/PBR-Journals/Volume-20-Number-2.pdf#page=129",
+  "",
+  "‘Magic Star’ er også kjent som ‘Valmic’. Den oppsto som en spontan mutasjon av ‘Stripestar’.",
+  "https://patents.google.com/patent/USPP15475P2/en"
+ ],
+ "gasteraloe flow": [
+  "https://thebelmontrooster.com/families-of-familiar-plants/asphodelaceae-family/xgasteraloe-flow/",
+  "",
+  "Mulig opphav · Gasteria carinata var. verrucosa × en Aloe-hybrid. De eksakte foreldrene er ikke bekreftet."
+ ],
+ "philodendron birkin white": [
+  "https://costafarms.com/blogs/plant-finder/birkin-philodendron",
+  "",
+  "‘Birkin’ antas å være en mutasjon av ‘Red Congo’. Opphavet til denne fargevarianten er ikke bekreftet."
+ ],
+ "philodendron birkin pink": [
+  "https://costafarms.com/blogs/plant-finder/birkin-philodendron",
+  "",
+  "‘Birkin’ antas å være en mutasjon av ‘Red Congo’. Opphavet til denne fargevarianten er ikke bekreftet."
+ ],
+ "goeppertia roseopicta rosy": [
+  "https://patentimages.storage.googleapis.com/54/63/e6/0abf87e68640eb/USPP8836.pdf#page=1",
+  "",
+  "Spontan mutasjon blant planter av Goeppertia roseopicta, funnet i Florida i 1990."
+ ]
+}
 function lineage(p,b){
  const raw=(b.species||p.plant||'').trim().replace(/^×\s*/,'')
  const key=norm(raw)
@@ -262,7 +341,15 @@ function lineage(p,b){
  }else if(key==='philodendron imperial green'){
   note='Foreldreplantene er ukjente ifølge plantepatentet.';link='https://patents.google.com/patent/USPP6086P/en'
  }
- return {order,family,genus,art,cultivar,hybrid:p.hybrid||hybrid,parents:p.parents||parents,note,link}
+ let sources=[link].filter(Boolean)
+ const entry=Object.hasOwn(pedigrees,key)?pedigrees[key]:null
+ if(entry){
+  const [source,pair,explanation,other]=entry
+  if(pair){parents=pair;hybrid=genus+' ‘'+cultivar+'’'}
+  note=explanation
+  sources=[...new Set([...sources,source,other].filter(Boolean))]
+ }
+ return {sources,order,family,genus,art,cultivar,hybrid:p.hybrid||hybrid,parents:p.parents||parents,note,link}
 }
 function treeView(p,b){
  const t=lineage(p,b)
@@ -271,7 +358,7 @@ function treeView(p,b){
  (p.uncertain?'<p>Foreløpig identifikasjon basert på registrert navn.</p>':'')+
  '<div style="border-left:2px solid #aac6ae;padding-left:12px">'+row('Orden',t.order)+row('Familie',t.family||'Ukjent')+row('Slekt',t.genus||'Uavklart')+row('Art',t.art||(t.hybrid?'Hybrid':'Uavklart'))+row('Sort / handelsnavn',t.cultivar)+'</div>'+
  row('Hybridnavn',t.hybrid||'Ikke dokumentert')+row('Krysning',t.parents)+row('Registrert navn',b.species)+
- (t.note?'<p>'+esc(t.note)+'</p>':'')+(t.link?'<a target="_blank" rel="noopener noreferrer" href="'+t.link+'">'+(t.link.includes('kew.org')?'Kew · Plants of the World Online':'Plantepatent')+'</a>':'')+'</details>'
+ (t.note?'<p>'+esc(t.note)+'</p>':'')+t.sources.map(url=>'<a target="_blank" rel="noopener noreferrer" style="display:block;margin-top:6px" href="'+url+'">Kilde · '+new URL(url).hostname.replace(/^www\./,'')+' ↗</a>').join('')+'</details>'
 }
 
 function botanical(p){
