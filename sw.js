@@ -1,5 +1,5 @@
 const scope=self.registration.scope
-const cacheName='plants-v14-'+scope
+const cacheName='plants-v15-'+scope
 self.oninstall=e=>e.waitUntil((async()=>{
  const cache=await caches.open(cacheName)
  await cache.addAll(['./','./index.html','./app.webmanifest','./180.png','./192.png','./512.png'].map(path=>new Request(new URL(path,scope),{cache:'reload'})))

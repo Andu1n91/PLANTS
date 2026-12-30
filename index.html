@@ -16,7 +16,7 @@ button,input,select,textarea{font:inherit;color:inherit;border:1px solid #ced8cb
 <dialog><div class="row"><h2 id="title"></h2><button id="close" aria-label="Lukk">✕</button></div><div id="panel"></div></dialog>
 <template id="fields"><form>
 <label>Navn<input name="plant" required maxlength="80" pattern=".*\S.*"></label>
-<div id="lookupMessage" role="status"></div><div id="suggestions"></div><button type="button" id="onlineLookup">Søk etter navnet i GBIF</button><label>Antall<input type="number" name="quantity" min="1" placeholder="Ukjent"></label><label style="display:flex;gap:10px"><input style="width:auto" type="checkbox" name="uncertain">Usikkert navn</label><label>Botanisk navn<input name="species"></label><label>Plantefamilie<input name="family"></label><label>Hybridnavn<input name="hybrid"></label><label>Krysning / foreldre<input name="parents"></label><label>Opphav<input name="origin"></label><label>Lysbehov<textarea name="light" rows="2"></textarea></label><label>Jord<textarea name="soil" rows="2"></textarea></label><label>Luftfuktighet<textarea name="humidity" rows="2"></textarea></label><label>Vanningsbehov<textarea name="waterNeed" rows="3"></textarea></label><label>Næringsbehov<textarea name="feedNeed" rows="3"></textarea></label><label>Trivselstemperatur<textarea name="idealTemp" rows="2"></textarea></label><label>Anbefalt nedre temperaturgrense<textarea name="coldLimit" rows="3"></textarea></label><label>Plassering<input name="place" placeholder="Stue"></label>
+<div id="lookupMessage" role="status"></div><div id="suggestions"></div><button type="button" id="onlineLookup">Søk etter navnet i GBIF</button><label>Antall<input type="number" name="quantity" min="1" placeholder="Ukjent"></label><label style="display:flex;gap:10px"><input style="width:auto" type="checkbox" name="uncertain">Usikkert navn</label><label>Botanisk navn<input name="species"></label><label>Kultivar (sortsnavn)<input name="cultivar" placeholder="F.eks. Thai Constellation"></label><label>Plantefamilie<input name="family"></label><label>Hybridnavn<input name="hybrid"></label><label>Krysning / foreldre<input name="parents"></label><label>Opphav<input name="origin"></label><label>Lysbehov<textarea name="light" rows="2"></textarea></label><label>Jord<textarea name="soil" rows="2"></textarea></label><label>Luftfuktighet<textarea name="humidity" rows="2"></textarea></label><label>Vanningsbehov<textarea name="waterNeed" rows="3"></textarea></label><label>Næringsbehov<textarea name="feedNeed" rows="3"></textarea></label><label>Trivselstemperatur<textarea name="idealTemp" rows="2"></textarea></label><label>Anbefalt nedre temperaturgrense<textarea name="coldLimit" rows="3"></textarea></label><label>Plassering<input name="place" placeholder="Stue"></label>
 <label>Sist vannet<input name="last" type="date"></label>
 <label>Dager mellom vanninger<input name="days" type="number" min="1" max="365" value="7"></label>
 <label>Stell<textarea name="care" placeholder="Lys, gjødsel og luftfuktighet"></textarea></label>
@@ -72,7 +72,7 @@ function suggestNames(){
  const form=panel.querySelector('form'),f=form.elements,input=f.namedItem('plant')
  const out=$('#suggestions'),msg=$('#lookupMessage')
  const edited=new Set(),generated=new Set()
- const keys=['species','family','origin','light','soil','humidity','waterNeed','feedNeed','idealTemp','coldLimit','hybrid','parents']
+ const keys=['species','cultivar','family','origin','light','soil','humidity','waterNeed','feedNeed','idealTemp','coldLimit','hybrid','parents']
  for(const k of keys){
   if(f[k].value)edited.add(k)
   f[k].oninput=()=>edited.add(k)
@@ -82,7 +82,7 @@ function suggestNames(){
   if(p.species)catalog.set(norm(p.species),p)
  }
  let version=0
- function fill(p){const t=lineage(p,p);p={...p,...growing(p),hybrid:t.hybrid,parents:t.parents}
+ function fill(p){const t=lineage(p,p);p={...p,...growing(p),cultivar:t.cultivar,hybrid:t.hybrid,parents:t.parents}
   for(const k of keys)if(!edited.has(k)){
    f[k].value=p[k]||''
    generated.add(k)
@@ -105,7 +105,7 @@ function suggestNames(){
   msg.textContent='';out.replaceChildren()
   const q=norm(input.value)
   if(q.length<2)return
-  const names=p=>[p.plant,p.species,...(p.aliases||[])].map(norm)
+  const names=p=>[p.plant,p.species,lineage(p,p).cultivar,...(p.aliases||[])].map(norm)
   const list=[...catalog.values()].filter(p=>names(p).some(n=>n.includes(q)))
   const exact=list.filter(p=>names(p).includes(q)||norm(p.species.split("'")[1])===q)
   if(exact.length===1)fill(exact[0])
@@ -144,6 +144,7 @@ $('#importList').onchange=async e=>{
    for(const k of ['plant','species','family','origin','light','soil','humidity','waterNeed','feedNeed','idealTemp','coldLimit','hybrid','parents','quantity','care'])p[k]=String(row[k]??'').trim()
    if(!p.plant||p.plant.length>80||seen.has(norm(p.plant))||!/^([1-9]\d*)?$/.test(p.quantity))throw Error()
    seen.add(norm(p.plant))
+   if(typeof row.cultivar==="string")p.cultivar=row.cultivar.trim()
    const old=plants.find(x=>norm(x.plant)===norm(p.plant)||!pictures&&p.species&&norm(botanical(x).species)===norm(p.species))
    if(pictures){
     if(!old||old.image||old.reference||!photo(row.reference.image))continue
@@ -426,6 +427,85 @@ const pedigrees={
   null
  ]
 }
+const cultivarSources={
+ "monstera deliciosa thai constellation": "https://www.rhs.org.uk/plants/520520/monstera-deliciosa-thai-constellation-v/details",
+ "philodendron pink princess": "https://www.rhs.org.uk/plants/272080/philodendron-pink-princess-v/details",
+ "stromanthe thalia triostar": "https://www.rhs.org.uk/plants/132895/stromanthe-sanguinea-triostar-v/details",
+ "scindapsus pictus argyraeus": "https://www.rhs.org.uk/plants/119870/scindapsus-pictus-argyraeus/details",
+ "epipremnum aureum neon": "https://www.rhs.org.uk/plants/381890/epipremnum-aureum-neon/details",
+ "dracaena trifasciata moonshine": "https://plants.ces.ncsu.edu/plants/dracaena-trifasciata/",
+ "dracaena angolensis boncel": "https://extension.psu.edu/snake-plants-as-houseplants",
+ "peperomia obtusifolia variegata": "https://ask.ifas.ufl.edu/publication/FP466",
+ "crassula ovata gollum": "https://plants.ces.ncsu.edu/plants/crassula-ovata/common-name/lucky-plant/"
+}
+const cultivarNames=new Map([
+ ['stromanthe thalia magic star','Valmic'],['philodendron white measure','Birkin'],
+ ...['philodendron rojo congo','philodendron imperial green','philodendron hederaceum brasil','philodendron green princess','peperomia hope','aglaonema white lance','spathiphyllum domino','calathea roseopicta rosy','goeppertia roseopicta rosy','gasteraloe flow'].map(key=>[key,true])
+])
+function cultivarFor(p,key,quoted){
+ const match=cultivarNames.get(key)||Object.hasOwn(cultivarSources,key)
+ const inferred=match===true?quoted:match||''
+ return typeof p.cultivar==='string'?p.cultivar.trim():inferred
+}
+const symptomGuide=[
+ ['Gule blader','Hvordan kjennes jorda i rotklumpen?',[
+ ['Våt i flere dager','Mulig oksygenmangel ved røttene. Tøm skålen og sjekk dreneringen før du vanner igjen. Myke, mørke røtter som lukter vondt kan tyde på råte.'],
+ ['Tørr og potta er lett','Mulig vannmangel. Sjekk om planten er i hvile. Hvis den er i vekst og trenger vann, vann grundig og la potta renne av.'],
+ ['Passe fuktig, bare ett gammelt blad gulner','Naturlig aldring er mulig. Følg med på nye blader før du endrer stellet.'],
+ ['Passe fuktig, flere blader rammet','Se etter skadedyr under bladene og sjekk om planten nylig har stått kaldt. Unngå ekstra gjødsel til årsaken er klar.']]],
+ ['Hengende eller visne blader','Hvordan kjennes jorda?',[
+ ['Våt og tung potte','Røttene kan mangle oksygen. Tøm ytterpotta, vent med vanning og sjekk om røttene er myke eller lukter vondt.'],
+ ['Tørr rotklump og lett potte','Mulig vannmangel. Er planten i vekst, vann langsomt gjennom jorda og la den renne av. Sjekk om bladene retter seg før du vanner igjen.'],
+ ['Lett fuktig, planten står i sterk sol','Mulig varmestress. Flytt planten bort fra den sterkeste sola og se om bladene retter seg når temperaturen faller.']]],
+ ['Brune bladspisser','Hva ser du?',[
+ ['Tørre spisser og hvitt belegg på jorda','Mulig saltansamling. Ta pause fra gjødsel. Sjekk dreneringen og skyll gjennom med rent vann ved neste vanning.'],
+ ['Sprø spisser nær en varmekilde','Mulig tørr luft eller varm trekk. Flytt potta bort fra varmekilden og sammenlign med luftfuktighetsrådene.'],
+ ['Jorda veksler mellom våt og knusktørr','Ujevn vanning kan skade bladspissene. Kjenn etter i jorda oftere og følg vanningsrådene. Se etter bedring på nye blader.']]],
+ ['Mister blader','Når startet det?',[
+ ['Etter flytting eller lufting','Mulig temperatur- eller lyssjokk. Velg en stabil plass uten kald trekk og sjekk minimumstemperaturen for planten.'],
+ ['Bladene gulner først og jorda er våt','Røttene kan stå for vått. Tøm skålen og sjekk drenering og rotfarge før neste vanning.'],
+ ['Bladene er sprø og potta lett','Mulig tørkestress. Kontroller rotklumpen og vann etter plantens behov hvis den er tørr.'],
+ ['Bare de eldste bladene faller','Gradvis tap av eldre blader kan være normalt. Ved raskt bladtap bør du også sjekke lys og skadedyr.']]],
+ ['Bladflekker','Hvordan ser flekkene ut?',[ 
+ ['Bleke, tørre felt på solsiden','Mulig solsviing. Skjerm mot sterk sol og tilvenn planten gradvis til mer lys.'],
+ ['Små sølvflekker med svarte prikker','Mulig trips. Sett planten for seg selv og undersøk unge blader med lupe.'],
+ ['Våte eller mørke flekker som vokser','Mulig bladskade eller sykdom. Sett planten for seg selv, hold bladene tørre og følg med på om flekkene brer seg.']]],
+ ['Skadedyr','Se under bladene og ved bladfestene. Hva finner du?',[
+ ['Fint spinn og lyse prikker','Mulig spinnmidd. Sett planten for seg selv og se med lupe etter små midd på undersiden. Sjekk naboplantene.'],
+ ['Sølvstriper og svarte prikker','Mulig trips. Sett planten for seg selv og bank et blad over hvitt papir. Se etter små, smale insekter i bevegelse.'],
+ ['Hvite bomullsdotter','Mulig ullus. Isoler planten og sjekk bladfester og nye skudd for flere hvite ansamlinger.'],
+ ['Brune skjold eller klebrige blader','Mulig skjoldlus eller bladlus. Isoler planten. Se etter fastsittende skjold langs bladnerver og insekter på nye skudd.'],
+ ['Små svarte fluer ved jorda','Mulig hærmygg. Se om fluene kommer opp fra potta. Sjekk om jorda holder seg våt for lenge.']]],
+ ['Myk stengel eller skrumpete plante','Hvordan kjennes vevet?',[
+ ['Bløtt og mørkt ved basis','Mulig råte. Vent med vann og næring. Undersøk røttene og dreneringen. Bruk hansker ved torner eller irriterende plantesaft.'],
+ ['Rynkete og jorda er tørr','Mulig tørkestress. Sjekk røttene og rådene om vinterhvile før du vanner.'],
+ ['Rynkete selv om jorda er våt','Røttene kan ha problemer med å ta opp vann. Sjekk om røttene er myke og om potta drenerer.']]],
+ ['Lite vekst eller tap av knopper','Hva har endret seg?',[
+ ['Lange, tynne skudd','Mulig lysmangel. Flytt gradvis lysere og sammenlign med lysrådene for planten.'],
+ ['Mørkere eller kaldere årstid','Veksten kan ha gått i hvile. Sjekk temperaturen om natten og reduser gjødslingen når veksten stopper.'],
+ ['Knopper faller etter flytting','Brå endringer i temperatur, lys eller fuktighet kan gi knopptap. Velg en stabil plass og kontroller jorda.']]]
+]
+function problems(p,b){
+ const name=norm(b.species||p.plant).replace(/^×\s*/,'')
+ const intro=/^(maranta|calathea|ctenanthe|stromanthe|goeppertia)/.test(name)?'Se etter tørre bladkanter, krøllede blader og spinnmidd. Sjekk luftfuktighet og trekk.':
+ /^(hoya|schlumbergera|novemberkaktus|epiphyllum|disocactus)/.test(name)?'Knopptap, slappe skudd og ullus er verdt å sjekke. Se særlig ved skuddfestene.':
+ /^(mammillaria|echinopsis|espostoa|opuntia|myrtillocactus|astrophytum|gymnocalycium|gaster|haworth|agave|pachypodium|aloe|crassula|cotyledon|euphorbia|adromischus|dracaena|ceropegia|zamioculcas)/.test(name)?'Sjekk om basis er myk, om planten skrumper, eller om nye skudd er uvanlig lange og bleke.':
+ 'Sjekk gule blader, brune spisser og skadedyr på undersiden av bladene. Kjenn på jorda før du vanner.'
+ return '<details class="problem" style="margin:12px 0;font-size:15px;line-height:1.5"><summary style="cursor:pointer;color:#195344;font-weight:bold">Vanlige problemer</summary><p>'+intro+'</p><label>Finn problemet<select class="symptom" style="width:100%"><option value="">Velg symptom</option>'+symptomGuide.map(([label],i)=>'<option value="'+i+'">'+label+'</option>').join('')+'</select></label><div class="follow"></div><div role="status" class="result"></div></details>'
+}
+document.addEventListener('change',e=>{
+ const box=e.target.closest('.problem')
+ if(!box)return
+ const first=box.querySelector('.symptom'), follow=box.querySelector('.follow'), result=box.querySelector('.result')
+ result.textContent=''
+ const group=symptomGuide[first.value]
+ if(e.target===first){
+  follow.innerHTML=group?'<label>'+esc(group[1])+'<select style="width:100%"><option value="">Velg observasjon</option>'+group[2].map(([v],i)=>'<option value="'+i+'">'+esc(v)+'</option>').join('')+'</select></label>':''
+ }else if(group&&e.target.value!==''){
+  result.innerHTML='<p style="padding:14px;background:#ecf4e8;border-radius:12px">'+esc(group[2][e.target.value][1])+'</p><small>Veiledende vurdering ut fra symptomene du valgte.</small>'
+ }
+})
+
 function lineage(p,b){
  const raw=(b.species||p.plant||'').trim().replace(/^×\s*/,'')
  const key=norm(raw)
@@ -466,14 +546,17 @@ function lineage(p,b){
   note=explanation
   sources=[...new Set([...sources,source,other].filter(Boolean))]
  }
- return {sources,order,family,genus,art,cultivar,hybrid:p.hybrid||hybrid,parents:p.parents||parents,note,link}
+ const given=cultivar
+ cultivar=cultivarFor(p,key,given)
+ if(Object.hasOwn(cultivarSources,key))sources.push(cultivarSources[key])
+ return {sources,order,family,genus,art,cultivar,trade:norm(given)!==norm(cultivar)?given:'',hybrid:p.hybrid||hybrid,parents:p.parents||parents,note,link}
 }
 function treeView(p,b){
  const t=lineage(p,b)
  const row=(k,v)=>v?'<div style="margin:5px 0"><b>'+k+'</b> · '+esc(v)+'</div>':''
  return '<details style="margin:12px 0;font-size:15px;line-height:1.5;overflow-wrap:anywhere"><summary style="cursor:pointer;color:#195344;font-weight:bold">Slektstre og navn</summary>'+
  (p.uncertain?'<p>Foreløpig identifikasjon basert på registrert navn.</p>':'')+
- '<div style="border-left:2px solid #aac6ae;padding-left:12px">'+row('Orden',t.order)+row('Familie',t.family||'Ukjent')+row('Slekt',t.genus||'Uavklart')+row('Art',t.art||(t.hybrid?'Hybrid':'Uavklart'))+row('Sort / handelsnavn',t.cultivar)+'</div>'+
+ '<div style="border-left:2px solid #aac6ae;padding-left:12px">'+row('Orden',t.order)+row('Familie',t.family||'Ukjent')+row('Slekt',t.genus||'Uavklart')+row('Art',t.art||(t.hybrid?'Hybrid':'Uavklart'))+row('Kultivar',t.cultivar?'‘'+t.cultivar+'’':'Ikke angitt')+row('Annet navn på etiketten',t.trade)+'</div>'+
  row('Hybridnavn',t.hybrid||'Ikke dokumentert')+row('Krysning',t.parents)+row('Registrert navn',b.species)+
  (t.note?'<p>'+esc(t.note)+'</p>':'')+t.sources.map(url=>'<a target="_blank" rel="noopener noreferrer" style="display:block;margin-top:6px" href="'+url+'">Kilde · '+new URL(url).hostname.replace(/^www\./,'')+' ↗</a>').join('')+'</details>'
 }
@@ -509,7 +592,7 @@ function advice(p,b){
 }
 function plantInfo(p){
  const b=botanical(p)
- return '<div style="font-size:15px;line-height:1.65">'+[p.uncertain?'<b style="color:#954a15">Usikkert navn</b>':'',p.quantity?esc(p.quantity)+' stk.':'Antall ukjent',b.species&&b.species!==p.plant?'<i>'+esc(b.species)+'</i>':'',b.family?'Familie · '+esc(b.family):'',b.origin?'Opphav · '+esc(b.origin):'',esc(p.place||'')].filter(Boolean).join('<br>')+'</div>'+treeView(p,b)+advice(p,b)+wateringInfo(b)+temperatureInfo(p,b)
+ return '<div style="font-size:15px;line-height:1.65">'+[p.uncertain?'<b style="color:#954a15">Usikkert navn</b>':'',p.quantity?esc(p.quantity)+' stk.':'Antall ukjent',b.species&&b.species!==p.plant?'<i>'+esc(b.species)+'</i>':'',b.family?'Familie · '+esc(b.family):'',b.origin?'Opphav · '+esc(b.origin):'',esc(p.place||'')].filter(Boolean).join('<br>')+'</div>'+treeView(p,b)+advice(p,b)+wateringInfo(b)+temperatureInfo(p,b)+problems(p,b)
 }
 function render(){
  checkAlerts()
@@ -571,7 +654,7 @@ function submit(action){
  }
 }
 function edit(p={id:crypto.randomUUID(),last:day(),entries:[]}){
- if(p.plant){const t=lineage(p,botanical(p));p={...p,...botanical(p),hybrid:t.hybrid,parents:t.parents}}
+ if(p.plant){const t=lineage(p,botanical(p));p={...p,...botanical(p),cultivar:t.cultivar,hybrid:t.hybrid,parents:t.parents}}
  show(p.plant?'Rediger plante':'Ny plante',$('#fields').innerHTML)
  panel.querySelector('[name=last]').max=day()
  for(const input of panel.querySelectorAll('[name]'))if(p[input.name]!=null)input.value=p[input.name]
