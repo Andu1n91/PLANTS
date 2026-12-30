@@ -16,7 +16,7 @@ button,input,select,textarea{font:inherit;color:inherit;border:1px solid #ced8cb
 <dialog><div class="row"><h2 id="title"></h2><button id="close" aria-label="Lukk">✕</button></div><div id="panel"></div></dialog>
 <template id="fields"><form>
 <label>Navn<input name="plant" required maxlength="80" pattern=".*\S.*"></label>
-<div id="lookupMessage" role="status"></div><div id="suggestions"></div><button type="button" id="onlineLookup">Søk etter navnet i GBIF</button><label>Antall<input type="number" name="quantity" min="1" placeholder="Ukjent"></label><label style="display:flex;gap:10px"><input style="width:auto" type="checkbox" name="uncertain">Usikkert navn</label><label>Botanisk navn<input name="species"></label><label>Plantefamilie<input name="family"></label><label>Opphav (artens naturlige utbredelse)<input name="origin"></label><label>Plassering<input name="place" placeholder="Stue"></label>
+<div id="lookupMessage" role="status"></div><div id="suggestions"></div><button type="button" id="onlineLookup">Søk etter navnet i GBIF</button><label>Antall<input type="number" name="quantity" min="1" placeholder="Ukjent"></label><label style="display:flex;gap:10px"><input style="width:auto" type="checkbox" name="uncertain">Usikkert navn</label><label>Botanisk navn<input name="species"></label><label>Plantefamilie<input name="family"></label><label>Opphav<input name="origin"></label><label>Lysbehov<textarea name="light" rows="2"></textarea></label><label>Jord<textarea name="soil" rows="2"></textarea></label><label>Plassering<input name="place" placeholder="Stue"></label>
 <label>Sist vannet<input name="last" type="date"></label>
 <label>Dager mellom vanninger<input name="days" type="number" min="1" max="365" value="7"></label>
 <label>Stell<textarea name="care" placeholder="Lys, gjødsel og luftfuktighet"></textarea></label>
@@ -72,7 +72,7 @@ function suggestNames(){
  const form=panel.querySelector('form'),f=form.elements,input=f.namedItem('plant')
  const out=$('#suggestions'),msg=$('#lookupMessage')
  const edited=new Set(),generated=new Set()
- const keys=['species','family','origin']
+ const keys=['species','family','origin','light','soil']
  for(const k of keys){
   if(f[k].value)edited.add(k)
   f[k].oninput=()=>edited.add(k)
@@ -82,7 +82,7 @@ function suggestNames(){
   if(p.species)catalog.set(norm(p.species),p)
  }
  let version=0
- function fill(p){
+ function fill(p){p={...p,...growing(p)}
   for(const k of keys)if(!edited.has(k)){
    f[k].value=p[k]||''
    generated.add(k)
@@ -141,7 +141,7 @@ $('#importList').onchange=async e=>{
   let updates=0
   for(const row of data){
    const p={place:'',days:'',last:'',entries:[],id:crypto.randomUUID(),uncertain:row.uncertain===true}
-   for(const k of ['plant','species','family','origin','quantity','care'])p[k]=String(row[k]??'').trim()
+   for(const k of ['plant','species','family','origin','light','soil','quantity','care'])p[k]=String(row[k]??'').trim()
    if(!p.plant||p.plant.length>80||seen.has(norm(p.plant))||!/^([1-9]\d*)?$/.test(p.quantity))throw Error()
    seen.add(norm(p.plant))
    const old=plants.find(x=>norm(x.plant)===norm(p.plant)||!pictures&&p.species&&norm(botanical(x).species)===norm(p.species))
@@ -182,6 +182,30 @@ $('#importList').onchange=async e=>{
  }catch{msg.textContent='Kontroller filformat, plantenavn og antall.'}
 }
 
+function growing(p){
+ const name=norm(p.species||p.plant)
+ const genus=name.split(' ')[0]
+ const range={philodendron:'Tropisk Amerika',hoya:'Tropisk Asia til Oseania',stromanthe:'Tropisk Amerika',calathea:'Tropisk Amerika',goeppertia:'Tropisk Amerika',maranta:'Tropisk Amerika',mammillaria:'Amerika, særlig Mexico',echinopsis:'Sør-Amerika',epiphyllum:'Tropisk Amerika',disocactus:'Tropisk Amerika',gasteria:'Sørlige Afrika',peperomia:'Tropene, særlig i Amerika',piper:'Tropiske områder verden over',dieffenbachia:'Tropisk Amerika',spathiphyllum:'Tropisk Amerika og deler av Asia og Oseania',aglaonema:'Tropisk Asia til Ny-Guinea',schlumbergera:'Brasil',novemberkaktus:'Brasil'}[genus]
+ const info=reference.find(x=>norm(x.species)===name||norm(x.plant)===name)
+ let area=info?.origin||(range?'Slektens utbredelse · '+range:'')
+ if(/gasteraloe|aloe × spinosissima/.test(name))area='Hagehybrid · ingen naturlig utbredelse som hybrid'
+ const bright='Lyst, indirekte lys. Skjerm mot sterk middagssol.'
+ const grit='Hurtigdrenerende kaktusjord med ekstra pimpstein eller grov mineralgrus.'
+ const loose='Luftig pottejord med perlite og små barkbiter.'
+ const groups=[
+ [/^(schlumbergera|novemberkaktus|epiphyllum|disocactus)/,'Filtrert lys, gjerne litt morgensol. Unngå stekende sol.','Humusrik pottejord med fin bark og perlite. Den bør holde litt fuktighet.'],
+ [/^(gaster|haworth|gymnocalycium|euphorbia lactea|dracaena (masoniana|angolensis|trifasciata)|zamioculcas)/,'Lyst med mild morgen- eller kveldssol. Unngå sterk middagssol.',grit],
+ [/^(mammillaria|echinopsis|espostoa|opuntia|myrtillocactus|astrophytum|agave|pachypodium|aloe|crassula|cotyledon|euphorbia ritchiei|adromischus)/,'Svært lyst, gjerne flere timer direkte sol. Venn planten gradvis til sol.',grit],
+ [/^(maranta|calathea|goeppertia|ctenanthe|stromanthe)/,'Middels til lyst, filtrert lys. Unngå direkte sol.','Lett fuktighetsholdende pottejord med kokosfiber og perlite. Unngå tett, våt jord.'],
+ [/^hoya/,'Mye indirekte lys, gjerne mild morgensol.','Grov og luftig blanding av orkidébark, perlite og litt pottejord.'],
+ [/^(peperomia|ceropegia)/,bright,'Lett pottejord med rikelig perlite eller pimpstein. Jorda bør tørke raskt.'],
+ [/^(aglaonema|spathiphyllum|dieffenbachia)/,'Middels til lyst, indirekte lys. Lyse bladmønstre trenger mer lys.',loose],
+ [/^(philodendron|monstera|epipremnum|anthurium|scindapsus|amydrium|syngonium|alocasia|piper)/,bright,'Grov, luftig blanding av pottejord, orkidébark og perlite.'],
+ [/^(pilea|ficus|dracaena|chlorophytum|tradescantia|begonia)/,bright,loose]]
+ const [,light,soil]=groups.find(([re])=>re.test(name))||[]
+ return {origin:p.origin||area,light:p.light||light||'',soil:p.soil||soil||''}
+}
+
 function botanical(p){
  const name=p.plant.toLowerCase().replace(/['’‘]/g,'').trim()
  const tri=name==='stromanthe triostar'
@@ -190,7 +214,7 @@ function botanical(p){
  const species=tri?"Stromanthe thalia 'Triostar'":gold?"Ctenanthe lubbersiana 'Golden Mosaic'":""
  const origin=tri?'Brasil, fra Bahia til Paraná':gold?'Brasil, Minas Gerais og Santa Catarina':''
  return {species:p.family===undefined&&known&&(!p.species||['stromanthe sanguinea','ctenanthe marantaceae'].includes(p.species.toLowerCase()))?species:p.species,
- family:p.family??(known?'Marantaceae':''),origin:p.origin??origin}
+ family:p.family??(known?'Marantaceae':''),...growing({...p,origin:p.origin||origin})}
 }
 function referencePhoto(p){
  if(p.image)return photo(p.image)
@@ -207,9 +231,13 @@ function referencePhoto(p){
  return image+'<details style="font-size:13px;color:#476454;margin:3px 0 12px;overflow-wrap:anywhere"><summary>'+esc(ref.label)+' · Kilde</summary>'+link(ref.src,ref.title)+'<br>'+esc(ref.by)+' · '+link(ref.link,ref.license)+'</details>'
 }
 
+function advice(p,b){
+ if(!b.light&&!b.soil)return ''
+ return '<details style="margin:12px 0;font-size:15px;line-height:1.5"><summary style="cursor:pointer;color:#195344;font-weight:bold">Lysbehov og jord</summary>'+(p.uncertain?'<p>Veiledende råd for antatt plantegruppe.</p>':'')+(b.light?'<p><b>Lysbehov</b><br>'+esc(b.light)+'</p>':'')+(b.soil?'<p><b>Jord</b><br>'+esc(b.soil)+'</p>':'')+'</details>'
+}
 function plantInfo(p){
  const b=botanical(p)
- return '<div style="font-size:15px;line-height:1.65">'+[p.uncertain?'<b style="color:#954a15">Usikkert navn</b>':'',p.quantity?esc(p.quantity)+' stk.':'Antall ukjent',b.species&&b.species!==p.plant?'<i>'+esc(b.species)+'</i>':'',b.family?'Familie · '+esc(b.family):'',b.origin?'Opphav · '+esc(b.origin):'',esc(p.place||'')].filter(Boolean).join('<br>')+'</div>'
+ return '<div style="font-size:15px;line-height:1.65">'+[p.uncertain?'<b style="color:#954a15">Usikkert navn</b>':'',p.quantity?esc(p.quantity)+' stk.':'Antall ukjent',b.species&&b.species!==p.plant?'<i>'+esc(b.species)+'</i>':'',b.family?'Familie · '+esc(b.family):'',b.origin?'Opphav · '+esc(b.origin):'',esc(p.place||'')].filter(Boolean).join('<br>')+'</div>'+advice(p,b)
 }
 function render(){
  checkAlerts()
