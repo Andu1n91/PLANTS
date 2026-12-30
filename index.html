@@ -16,7 +16,7 @@ button,input,select,textarea{font:inherit;color:inherit;border:1px solid #ced8cb
 <dialog><div class="row"><h2 id="title"></h2><button id="close" aria-label="Lukk">✕</button></div><div id="panel"></div></dialog>
 <template id="fields"><form>
 <label>Navn<input name="plant" required maxlength="80" pattern=".*\S.*"></label>
-<div id="lookupMessage" role="status"></div><div id="suggestions"></div><button type="button" id="onlineLookup">Søk etter navnet i GBIF</button><label>Antall<input type="number" name="quantity" min="1" placeholder="Ukjent"></label><label style="display:flex;gap:10px"><input style="width:auto" type="checkbox" name="uncertain">Usikkert navn</label><label>Botanisk navn<input name="species"></label><label>Plantefamilie<input name="family"></label><label>Hybridnavn<input name="hybrid"></label><label>Krysning / foreldre<input name="parents"></label><label>Opphav<input name="origin"></label><label>Lysbehov<textarea name="light" rows="2"></textarea></label><label>Jord<textarea name="soil" rows="2"></textarea></label><label>Luftfuktighet<textarea name="humidity" rows="2"></textarea></label><label>Plassering<input name="place" placeholder="Stue"></label>
+<div id="lookupMessage" role="status"></div><div id="suggestions"></div><button type="button" id="onlineLookup">Søk etter navnet i GBIF</button><label>Antall<input type="number" name="quantity" min="1" placeholder="Ukjent"></label><label style="display:flex;gap:10px"><input style="width:auto" type="checkbox" name="uncertain">Usikkert navn</label><label>Botanisk navn<input name="species"></label><label>Plantefamilie<input name="family"></label><label>Hybridnavn<input name="hybrid"></label><label>Krysning / foreldre<input name="parents"></label><label>Opphav<input name="origin"></label><label>Lysbehov<textarea name="light" rows="2"></textarea></label><label>Jord<textarea name="soil" rows="2"></textarea></label><label>Luftfuktighet<textarea name="humidity" rows="2"></textarea></label><label>Vanningsbehov<textarea name="waterNeed" rows="3"></textarea></label><label>Næringsbehov<textarea name="feedNeed" rows="3"></textarea></label><label>Plassering<input name="place" placeholder="Stue"></label>
 <label>Sist vannet<input name="last" type="date"></label>
 <label>Dager mellom vanninger<input name="days" type="number" min="1" max="365" value="7"></label>
 <label>Stell<textarea name="care" placeholder="Lys, gjødsel og luftfuktighet"></textarea></label>
@@ -72,7 +72,7 @@ function suggestNames(){
  const form=panel.querySelector('form'),f=form.elements,input=f.namedItem('plant')
  const out=$('#suggestions'),msg=$('#lookupMessage')
  const edited=new Set(),generated=new Set()
- const keys=['species','family','origin','light','soil','humidity','hybrid','parents']
+ const keys=['species','family','origin','light','soil','humidity','waterNeed','feedNeed','hybrid','parents']
  for(const k of keys){
   if(f[k].value)edited.add(k)
   f[k].oninput=()=>edited.add(k)
@@ -141,7 +141,7 @@ $('#importList').onchange=async e=>{
   let updates=0
   for(const row of data){
    const p={place:'',days:'',last:'',entries:[],id:crypto.randomUUID(),uncertain:row.uncertain===true}
-   for(const k of ['plant','species','family','origin','light','soil','humidity','hybrid','parents','quantity','care'])p[k]=String(row[k]??'').trim()
+   for(const k of ['plant','species','family','origin','light','soil','humidity','waterNeed','feedNeed','hybrid','parents','quantity','care'])p[k]=String(row[k]??'').trim()
    if(!p.plant||p.plant.length>80||seen.has(norm(p.plant))||!/^([1-9]\d*)?$/.test(p.quantity))throw Error()
    seen.add(norm(p.plant))
    const old=plants.find(x=>norm(x.plant)===norm(p.plant)||!pictures&&p.species&&norm(botanical(x).species)===norm(p.species))
@@ -182,6 +182,29 @@ $('#importList').onchange=async e=>{
  }catch{msg.textContent='Kontroller filformat, plantenavn og antall.'}
 }
 
+function waterAndFeed(name,p){
+ const monthly='Gi flytende, balansert plantenæring omtrent én gang i måneden mens planten vokser.'
+ const cactus='Gi kaktusnæring med lite nitrogen omtrent én gang i måneden i aktiv vekst. Ta pause i hvileperioden.'
+ const profiles=[
+  [/^(schlumbergera|novemberkaktus|epiphyllum|disocactus)\b/,'Vann når overflaten kjennes tørr. Hold jorda lett fuktig under knoppsetting og blomstring. Vann mindre i hvileperioden etter blomstring.', 'Gi svak kaktusnæring omtrent én gang i måneden når nye skudd vokser. La planten hvile uten gjødsel etter blomstring.'],
+  [/^(maranta|calathea|goeppertia|ctenanthe|stromanthe)\b/,'Hold jorda jevnt lett fuktig. Vann når det øverste laget så vidt begynner å tørke. Bruk gjerne romtemperert regnvann.', 'Gi svak, balansert gjødsel én gang i måneden i vekstperioden. Unngå opphopning av gjødselsalter.'],
+  [/^hoya\b/,'La det øverste laget tørke litt mellom vanningene. Unngå at rotklumpen blir helt tørr under blomstring. Vann sjeldnere når veksten avtar.', 'Gi svak, balansert orkidé- eller stueplantenæring omtrent annenhver uke i aktiv vekst. Skyll gjennom med rent vann av og til.'],
+  [/^peperomia\b/,'La øvre del av jorda tørke opp. Kjenn etter med en finger og vent hvis jorda fortsatt er fuktig.', 'Gi svak stueplantenæring hver andre til fjerde uke når planten lager nye blader.'],
+  [/^(dracaena (masoniana|angolensis|trifasciata)|zamioculcas|ceropegia)\b/,'La jorda tørke godt gjennom og kjenn at potta er lett før du vanner. Vann sjeldnere i lite lys.', 'Gi svak stueplantenæring hver fjerde til sjette uke ved aktiv vekst.'],
+  [/^(mammillaria|echinopsis|espostoa|opuntia|myrtillocactus|astrophytum|gymnocalycium)\b/,'La jorda tørke helt gjennom. Vann grundig i vekstperioden og la vannet renne av. Hold nesten tørt under kjølig vinterhvile.',cactus],
+  [/^(gasteraloe|gasteria|haworthiopsis|agave|pachypodium|aloe|crassula|cotyledon|euphorbia|adromischus)\b/,'Vent til jorda har tørket godt gjennom og potta kjennes lett. Vann sjeldnere når veksten stopper.',cactus],
+  [/^(spathiphyllum|alocasia|piper|begonia)\b/,'Vann når overflaten begynner å tørke. Hold rotklumpen lett fuktig i aktiv vekst, og la den aldri stå i vann.',monthly],
+  [/^(aglaonema|dieffenbachia|philodendron|monstera|epipremnum|anthurium|scindapsus|amydrium|syngonium|pilea|ficus|dracaena|chlorophytum|tradescantia)\b/,'Kjenn 2–3 cm ned i jorda. Er det tørt der, vann til det renner ut av potta. Er det fuktig, vent og sjekk igjen.',monthly]
+ ]
+ const [,waterNeed='',feedNeed='']=profiles.find(([re])=>re.test(name))||[]
+ return {waterNeed:p.waterNeed||waterNeed,feedNeed:p.feedNeed||feedNeed}
+}
+function wateringInfo(b){
+ if(!b.waterNeed&&!b.feedNeed)return ''
+ const field=(label,value)=>value?'<p><b>'+label+'</b><br>'+esc(value)+'</p>':''
+ return '<details style="margin:12px 0;font-size:15px;line-height:1.5"><summary style="cursor:pointer;color:#195344;font-weight:bold">Vanning og næring</summary>'+field('Vanningsbehov',b.waterNeed)+field('Næringsbehov',b.feedNeed)+'<small>Veiledende råd for plantegruppen. Tøm skålen etter vanning. Følg doseringen på flasken og ta pause fra gjødsling når veksten stopper.</small></details>'
+}
+
 function growing(p){
  const name=norm(p.species||p.plant).replace(/^×\s*/,'')
  const genus=name.split(' ')[0]
@@ -211,7 +234,7 @@ function growing(p){
   else if(/^hoya/.test(name))humidity='Moderat til høy luftfuktighet. Rundt 50–60 % er et utgangspunkt. Behovet varierer mellom arter.'
   else humidity='Vanlig romluft, omtrent 40–60 %, passer ofte. Unngå plassering rett over en varmeovn.'
  }
- return {humidity:p.humidity||humidity,origin:p.origin||area,light:p.light||light||'',soil:p.soil||soil||''}
+ return {...waterAndFeed(name,p),humidity:p.humidity||humidity,origin:p.origin||area,light:p.light||light||'',soil:p.soil||soil||''}
 }
 
 const families={
@@ -458,7 +481,7 @@ function advice(p,b){
 }
 function plantInfo(p){
  const b=botanical(p)
- return '<div style="font-size:15px;line-height:1.65">'+[p.uncertain?'<b style="color:#954a15">Usikkert navn</b>':'',p.quantity?esc(p.quantity)+' stk.':'Antall ukjent',b.species&&b.species!==p.plant?'<i>'+esc(b.species)+'</i>':'',b.family?'Familie · '+esc(b.family):'',b.origin?'Opphav · '+esc(b.origin):'',esc(p.place||'')].filter(Boolean).join('<br>')+'</div>'+treeView(p,b)+advice(p,b)
+ return '<div style="font-size:15px;line-height:1.65">'+[p.uncertain?'<b style="color:#954a15">Usikkert navn</b>':'',p.quantity?esc(p.quantity)+' stk.':'Antall ukjent',b.species&&b.species!==p.plant?'<i>'+esc(b.species)+'</i>':'',b.family?'Familie · '+esc(b.family):'',b.origin?'Opphav · '+esc(b.origin):'',esc(p.place||'')].filter(Boolean).join('<br>')+'</div>'+treeView(p,b)+advice(p,b)+wateringInfo(b)
 }
 function render(){
  checkAlerts()
