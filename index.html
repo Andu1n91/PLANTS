@@ -16,7 +16,7 @@ button,input,select,textarea{font:inherit;color:inherit;border:1px solid #ced8cb
 <dialog><div class="row"><h2 id="title"></h2><button id="close" aria-label="Lukk">✕</button></div><div id="panel"></div></dialog>
 <template id="fields"><form>
 <label>Navn<input name="plant" required maxlength="80" pattern=".*\S.*"></label>
-<div id="lookupMessage" role="status"></div><div id="suggestions"></div><button type="button" id="onlineLookup">Søk etter navnet i GBIF</button><label>Antall<input type="number" name="quantity" min="1" placeholder="Ukjent"></label><label style="display:flex;gap:10px"><input style="width:auto" type="checkbox" name="uncertain">Usikkert navn</label><label>Botanisk navn<input name="species"></label><label>Plantefamilie<input name="family"></label><label>Opphav<input name="origin"></label><label>Lysbehov<textarea name="light" rows="2"></textarea></label><label>Jord<textarea name="soil" rows="2"></textarea></label><label>Plassering<input name="place" placeholder="Stue"></label>
+<div id="lookupMessage" role="status"></div><div id="suggestions"></div><button type="button" id="onlineLookup">Søk etter navnet i GBIF</button><label>Antall<input type="number" name="quantity" min="1" placeholder="Ukjent"></label><label style="display:flex;gap:10px"><input style="width:auto" type="checkbox" name="uncertain">Usikkert navn</label><label>Botanisk navn<input name="species"></label><label>Plantefamilie<input name="family"></label><label>Opphav<input name="origin"></label><label>Lysbehov<textarea name="light" rows="2"></textarea></label><label>Jord<textarea name="soil" rows="2"></textarea></label><label>Luftfuktighet<textarea name="humidity" rows="2"></textarea></label><label>Plassering<input name="place" placeholder="Stue"></label>
 <label>Sist vannet<input name="last" type="date"></label>
 <label>Dager mellom vanninger<input name="days" type="number" min="1" max="365" value="7"></label>
 <label>Stell<textarea name="care" placeholder="Lys, gjødsel og luftfuktighet"></textarea></label>
@@ -72,7 +72,7 @@ function suggestNames(){
  const form=panel.querySelector('form'),f=form.elements,input=f.namedItem('plant')
  const out=$('#suggestions'),msg=$('#lookupMessage')
  const edited=new Set(),generated=new Set()
- const keys=['species','family','origin','light','soil']
+ const keys=['species','family','origin','light','soil','humidity']
  for(const k of keys){
   if(f[k].value)edited.add(k)
   f[k].oninput=()=>edited.add(k)
@@ -141,7 +141,7 @@ $('#importList').onchange=async e=>{
   let updates=0
   for(const row of data){
    const p={place:'',days:'',last:'',entries:[],id:crypto.randomUUID(),uncertain:row.uncertain===true}
-   for(const k of ['plant','species','family','origin','light','soil','quantity','care'])p[k]=String(row[k]??'').trim()
+   for(const k of ['plant','species','family','origin','light','soil','humidity','quantity','care'])p[k]=String(row[k]??'').trim()
    if(!p.plant||p.plant.length>80||seen.has(norm(p.plant))||!/^([1-9]\d*)?$/.test(p.quantity))throw Error()
    seen.add(norm(p.plant))
    const old=plants.find(x=>norm(x.plant)===norm(p.plant)||!pictures&&p.species&&norm(botanical(x).species)===norm(p.species))
@@ -203,7 +203,15 @@ function growing(p){
  [/^(philodendron|monstera|epipremnum|anthurium|scindapsus|amydrium|syngonium|alocasia|piper)/,bright,'Grov, luftig blanding av pottejord, orkidébark og perlite.'],
  [/^(pilea|ficus|dracaena|chlorophytum|tradescantia|begonia)/,bright,loose]]
  const [,light,soil]=groups.find(([re])=>re.test(name))||[]
- return {origin:p.origin||area,light:p.light||light||'',soil:p.soil||soil||''}
+ let humidity=''
+ if(light){
+  if(soil===grit||/^ceropegia/.test(name))humidity='Tåler tørr romluft. Trenger vanligvis ikke ekstra luftfuktighet. Sørg for god luftsirkulasjon.'
+  else if(/^(maranta|calathea|goeppertia|ctenanthe|stromanthe|alocasia|anthurium|piper)/.test(name))humidity='Foretrekker høy luftfuktighet, gjerne rundt 60 % eller mer nær planten. Unngå tørr luft fra varmeovner.'
+  else if(/^(schlumbergera|novemberkaktus|epiphyllum|disocactus)/.test(name))humidity='Trives med litt fuktig luft, gjerne rundt 50–60 % i vekstperioden.'
+  else if(/^hoya/.test(name))humidity='Moderat til høy luftfuktighet. Rundt 50–60 % er et utgangspunkt. Behovet varierer mellom arter.'
+  else humidity='Vanlig romluft, omtrent 40–60 %, passer ofte. Unngå plassering rett over en varmeovn.'
+ }
+ return {humidity:p.humidity||humidity,origin:p.origin||area,light:p.light||light||'',soil:p.soil||soil||''}
 }
 
 function botanical(p){
@@ -232,8 +240,8 @@ function referencePhoto(p){
 }
 
 function advice(p,b){
- if(!b.light&&!b.soil)return ''
- return '<details style="margin:12px 0;font-size:15px;line-height:1.5"><summary style="cursor:pointer;color:#195344;font-weight:bold">Lysbehov og jord</summary>'+(p.uncertain?'<p>Veiledende råd for antatt plantegruppe.</p>':'')+(b.light?'<p><b>Lysbehov</b><br>'+esc(b.light)+'</p>':'')+(b.soil?'<p><b>Jord</b><br>'+esc(b.soil)+'</p>':'')+'</details>'
+ if(!b.light&&!b.soil&&!b.humidity)return ''
+ return '<details style="margin:12px 0;font-size:15px;line-height:1.5"><summary style="cursor:pointer;color:#195344;font-weight:bold">Lys, jord og luftfuktighet</summary>'+(p.uncertain?'<p>Veiledende råd for antatt plantegruppe.</p>':'')+(b.light?'<p><b>Lysbehov</b><br>'+esc(b.light)+'</p>':'')+(b.soil?'<p><b>Jord</b><br>'+esc(b.soil)+'</p>':'')+(b.humidity?'<p><b>Luftfuktighet</b><br>'+esc(b.humidity)+'</p>':'')+'</details>'
 }
 function plantInfo(p){
  const b=botanical(p)
