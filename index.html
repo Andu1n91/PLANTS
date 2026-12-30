@@ -447,6 +447,53 @@ function cultivarFor(p,key,quoted){
  const inferred=match===true?quoted:match||''
  return typeof p.cultivar==='string'?p.cultivar.trim():inferred
 }
+const rootCare='Hvis røttene er faste, la jorda tørke til plantens anbefalte nivå. Ved råte, klipp bare bort myke, oppløste røtter med ren saks. Pott om i frisk, luftig jord i en ren potte med hull.'
+const drainage='Bruk en potte som passer rotklumpen. Tøm ytterpotta etter vanning og sjekk fuktigheten under overflaten før neste vanning.'
+const thripsCare=['Ved tegn på trips, isoler planten. Skyll bladene på begge sider hvis de tåler det. Fjern sterkt angrepne blader, og sjekk nye skudd og naboplanter ukentlig. Gjenta ved nye funn.','Hold nye planter separat i rundt tre uker. Undersøk unge blader og bruk limfeller for å oppdage voksne trips tidlig.']
+const careSteps=[
+ [
+ [rootCare,drainage],
+ ['Hvis rotklumpen er tørr og planten er i vekst, vann langsomt i flere omganger til jorda tar opp vann. La overskuddet renne ut.','Løft potta etter vanning og sammenlign vekten når jorda tørker. Sjekk oftere i varme perioder.'],
+ ['La friske blader være. Klipp av det gamle bladet når det har gulnet helt, med ren saks.','Normal aldring trenger ingen behandling. Følg med på om nye blader holder seg friske.'],
+ ['Sjekk røtter og bladundersider først. Ved lysmangel, flytt gradvis lysere. Gi næring først når røttene er friske og planten vokser.','Sammenlign nye og gamle blader jevnlig. Tilpass gjødsling til vekst og lys.']
+ ],[
+ [rootCare,'Unngå vann som blir stående rundt røttene. Kjenn på jorda før du vanner en slapp plante.'],
+ ['Vann tørr jord sakte og la den drenere. Hvis planten fortsatt henger i fuktig jord, undersøk røttene før du gir mer vann.','Hvis en tett rotklump tørker svært raskt, vurder én pottestørrelse opp i vekstperioden.'],
+ ['Gi skygge i de varmeste timene. Sjekk planten igjen om kvelden før du endrer vanningen.','Venn planten gradvis til direkte sol. Skjerm med en tynn gardin ved sterk middagssol.']
+ ],[
+ ['Ved saltavleiring, fjern skorpen forsiktig. Skyll gjennom jorda ved neste vanning hvis potta drenerer godt. Ta en pause fra gjødsel.','Følg anbefalt dose. Bruk vann med lite mineraler for følsomme planter og unngå at avrenningen trekkes opp igjen.'],
+ ['Flytt planten bort fra varmekilden. Juster luftfuktigheten gradvis etter plantens behov. Tørre spisser blir ikke grønne igjen.','Mål luftfuktigheten ved bladene i fyringssesongen og hold planten unna varm luftstrøm.'],
+ ['Gjenoppta jevn vanning etter plantens behov. Hvis vannet bare renner langs kanten, gi det i små omganger.','Sjekk pottevekt og jord før vanning. Bruk en jordblanding som passer plantegruppen.']
+ ],[
+ ['La planten stå stabilt i passende lys og temperatur. Vent med ompotting og ekstra gjødsel mens den henter seg inn.','Flytt planter gradvis mellom ulike lysforhold og skjerm dem når du lufter i kulda.'],
+ [rootCare,'Reduser vanningen når lys og vekst avtar. Sørg for at bunnen av innerpotta ikke står i vann.'],
+ ['Fukt rotklumpen gradvis hvis planten er uttørket og i vekst. Fjern helt tørre blader.','Sjekk små potter ekstra ofte i sol og varme. Flytt planten bort fra varmeovner.'],
+ ['Fjern falne blader. Hvis resten av planten vokser normalt, avvent før du endrer stellet.','Naturlig bladfall kan ikke alltid hindres. Sørg for at også nedre blader får lys.']
+ ],[
+ ['Skjerm planten mot sterk sol. Behold bladene hvis de fortsatt har mye grønt vev. Skadede felt vil ikke få tilbake fargen.','Øk solmengden gradvis etter vinteren. Unngå at blader berører kalde vindusruter.'],
+ thripsCare,
+ ['Isoler planten. Ved mistanke om bladsykdom, fjern sterkt angrepne blader med ren saks. Rengjør saksen mellom planter. Få flekkene vurdert hvis de fortsetter å spre seg.','Vann på jorda, unngå vannsprut mellom planter og gi plass til luftsirkulasjon.']
+ ],[
+ ['Isoler planten. Ved spinnmidd, skyll særlig bladundersidene forsiktig med lunkent vann hvis bladene tåler det. Gjenta etter noen dager og følg med på nye prikker.','Undersøk bladundersidene ukentlig, spesielt i varm og tørr luft. Unngå tørkestress.'],
+ thripsCare,
+ ['Ved ullus, fjern synlige lus med en fuktig bomullspinne. Kontroller bladfester og skjulte folder ukentlig og gjenta ved behov.','Sjekk bladfester, pottekant og støtter på nye planter. Hold dem adskilt fra samlingen i rundt tre uker.'],
+ ['Ved bekreftet angrep, tørk forsiktig av skjoldlus med en fuktig klut. Skyll bladlus fra nye skudd hvis planten tåler det. Kontroller på nytt etter noen dager.','Se langs bladnerver og på nye skudd hver uke. Isoler nye planter og rengjør redskaper mellom planter.'],
+ ['Ved hærmygg, sett gule limfeller nær jorda for voksne fluer. Fjern døde plantedeler og la overflaten tørke så mye planten tåler.','Unngå konstant våt jord. Tøm skålen og oppbevar ubrukt pottejord lukket.']
+ ],[
+ ['Isoler planten. Undersøk basis og røtter. Hvis råten bare sitter i røttene, fjern myke røtter og pott om i frisk jord. Ved myk stamme kan planten være vanskelig å redde.','Hold basis tørr mellom vanningene og unngå kombinasjonen av våt jord og lave temperaturer.'],
+ ['Hvis røttene er friske og planten er i vekst, vann og la potta renne av. Ved kjølig vinterhvile, følg artens vinterråd først.','Følg med på fasthet og pottevekt før du vanner. Tilpass vannmengden etter vekst og sesong.'],
+ [rootCare,drainage]
+ ],[
+ ['Flytt gradvis lysere eller bruk vekstlys. Tynne skudd som allerede er strukket, blir ikke kortere. Vurder effekten på ny vekst.','Tilpass lysmengden gjennom året. Vent med ekstra gjødsel når lyset er svakt.'],
+ ['Ved normal hvile, la planten hvile og tilpass vanningen. Vent med gjødsel til veksten tar seg opp.','Følg plantens sesongbehov og mål nattetemperaturen ved vinduet.'],
+ ['Hold plasseringen stabil. Sjekk knopper for trips og tilpass vanningen til jordfuktigheten. Falne knopper kommer ikke tilbake.','Unngå brå skifter i lys, temperatur og vann under knoppsetting. Planlegg større flyttinger før knoppene dannes.']
+ ]]
+function careResult(group,choice){
+ const [action,prevent]=careSteps[group][choice]
+ const guide=group==='5'||(group==='4'&&choice==='1')?'https://extension.umn.edu/garden-and-home/yard-and-garden/yard-and-garden-insects/insects-on-indoor-plants':'https://ipm.ucanr.edu/home-and-landscape/houseplant-problems/'
+ return '<div style="border-left:3px solid #739681;padding-left:12px"><p><b>Behandling</b><br>'+esc(action)+'</p><p><b>Forebygging</b><br>'+esc(prevent)+'</p></div><a href="'+guide+'" target="_blank" rel="noopener noreferrer">Faglig veiledning (engelsk) ↗</a><br>'
+}
+
 const alternatives=[
  [
  'Lite lys eller en for stor potte kan gjøre at jorda tørker sakte. Sjekk også om innerpotta står i vann.',
@@ -542,7 +589,7 @@ document.addEventListener('change',e=>{
  if(e.target===first){
   follow.innerHTML=group?'<label>'+esc(group[1])+'<select style="width:100%"><option value="">Velg observasjon</option>'+group[2].map(([v],i)=>'<option value="'+i+'">'+esc(v)+'</option>').join('')+'</select></label>':''
  }else if(group&&e.target.value!==''){
-  result.innerHTML='<p style="padding:14px;background:#ecf4e8;border-radius:12px">'+esc(group[2][e.target.value][1])+'</p><p><b>Andre mulige årsaker</b><br>'+esc(alternatives[first.value][e.target.value])+'</p><small>Veiledende vurdering ut fra symptomene du valgte.</small>'
+  result.innerHTML='<p style="padding:14px;background:#ecf4e8;border-radius:12px">'+esc(group[2][e.target.value][1])+'</p><p><b>Andre mulige årsaker</b><br>'+esc(alternatives[first.value][e.target.value])+'</p>'+careResult(first.value,e.target.value)+'<small>Veiledende vurdering ut fra symptomene du valgte.</small>'
  }
 })
 
