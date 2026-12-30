@@ -16,7 +16,7 @@ button,input,select,textarea{font:inherit;color:inherit;border:1px solid #ced8cb
 <dialog><div class="row"><h2 id="title"></h2><button id="close" aria-label="Lukk">✕</button></div><div id="panel"></div></dialog>
 <template id="fields"><form>
 <label>Navn<input name="plant" required maxlength="80" pattern=".*\S.*"></label>
-<div id="lookupMessage" role="status"></div><div id="suggestions"></div><button type="button" id="onlineLookup">Søk etter navnet i GBIF</button><label>Antall<input type="number" name="quantity" min="1" placeholder="Ukjent"></label><label style="display:flex;gap:10px"><input style="width:auto" type="checkbox" name="uncertain">Usikkert navn</label><label>Botanisk navn<input name="species"></label><label>Plantefamilie<input name="family"></label><label>Opphav<input name="origin"></label><label>Lysbehov<textarea name="light" rows="2"></textarea></label><label>Jord<textarea name="soil" rows="2"></textarea></label><label>Luftfuktighet<textarea name="humidity" rows="2"></textarea></label><label>Plassering<input name="place" placeholder="Stue"></label>
+<div id="lookupMessage" role="status"></div><div id="suggestions"></div><button type="button" id="onlineLookup">Søk etter navnet i GBIF</button><label>Antall<input type="number" name="quantity" min="1" placeholder="Ukjent"></label><label style="display:flex;gap:10px"><input style="width:auto" type="checkbox" name="uncertain">Usikkert navn</label><label>Botanisk navn<input name="species"></label><label>Plantefamilie<input name="family"></label><label>Hybridnavn<input name="hybrid"></label><label>Krysning / foreldre<input name="parents"></label><label>Opphav<input name="origin"></label><label>Lysbehov<textarea name="light" rows="2"></textarea></label><label>Jord<textarea name="soil" rows="2"></textarea></label><label>Luftfuktighet<textarea name="humidity" rows="2"></textarea></label><label>Plassering<input name="place" placeholder="Stue"></label>
 <label>Sist vannet<input name="last" type="date"></label>
 <label>Dager mellom vanninger<input name="days" type="number" min="1" max="365" value="7"></label>
 <label>Stell<textarea name="care" placeholder="Lys, gjødsel og luftfuktighet"></textarea></label>
@@ -72,7 +72,7 @@ function suggestNames(){
  const form=panel.querySelector('form'),f=form.elements,input=f.namedItem('plant')
  const out=$('#suggestions'),msg=$('#lookupMessage')
  const edited=new Set(),generated=new Set()
- const keys=['species','family','origin','light','soil','humidity']
+ const keys=['species','family','origin','light','soil','humidity','hybrid','parents']
  for(const k of keys){
   if(f[k].value)edited.add(k)
   f[k].oninput=()=>edited.add(k)
@@ -82,7 +82,7 @@ function suggestNames(){
   if(p.species)catalog.set(norm(p.species),p)
  }
  let version=0
- function fill(p){p={...p,...growing(p)}
+ function fill(p){const t=lineage(p,p);p={...p,...growing(p),hybrid:t.hybrid,parents:t.parents}
   for(const k of keys)if(!edited.has(k)){
    f[k].value=p[k]||''
    generated.add(k)
@@ -141,7 +141,7 @@ $('#importList').onchange=async e=>{
   let updates=0
   for(const row of data){
    const p={place:'',days:'',last:'',entries:[],id:crypto.randomUUID(),uncertain:row.uncertain===true}
-   for(const k of ['plant','species','family','origin','light','soil','humidity','quantity','care'])p[k]=String(row[k]??'').trim()
+   for(const k of ['plant','species','family','origin','light','soil','humidity','hybrid','parents','quantity','care'])p[k]=String(row[k]??'').trim()
    if(!p.plant||p.plant.length>80||seen.has(norm(p.plant))||!/^([1-9]\d*)?$/.test(p.quantity))throw Error()
    seen.add(norm(p.plant))
    const old=plants.find(x=>norm(x.plant)===norm(p.plant)||!pictures&&p.species&&norm(botanical(x).species)===norm(p.species))
@@ -183,7 +183,7 @@ $('#importList').onchange=async e=>{
 }
 
 function growing(p){
- const name=norm(p.species||p.plant)
+ const name=norm(p.species||p.plant).replace(/^×\s*/,'')
  const genus=name.split(' ')[0]
  const range={philodendron:'Tropisk Amerika',hoya:'Tropisk Asia til Oseania',stromanthe:'Tropisk Amerika',calathea:'Tropisk Amerika',goeppertia:'Tropisk Amerika',maranta:'Tropisk Amerika',mammillaria:'Amerika, særlig Mexico',echinopsis:'Sør-Amerika',epiphyllum:'Tropisk Amerika',disocactus:'Tropisk Amerika',gasteria:'Sørlige Afrika',peperomia:'Tropene, særlig i Amerika',piper:'Tropiske områder verden over',dieffenbachia:'Tropisk Amerika',spathiphyllum:'Tropisk Amerika og deler av Asia og Oseania',aglaonema:'Tropisk Asia til Ny-Guinea',schlumbergera:'Brasil',novemberkaktus:'Brasil'}[genus]
  const info=reference.find(x=>norm(x.species)===name||norm(x.plant)===name)
@@ -214,6 +214,66 @@ function growing(p){
  return {humidity:p.humidity||humidity,origin:p.origin||area,light:p.light||light||'',soil:p.soil||soil||''}
 }
 
+const families={
+ Araceae:'Alismatales Philodendron Epipremnum Monstera Scindapsus Amydrium Anthurium Alocasia Aglaonema Dieffenbachia Spathiphyllum Syngonium Zamioculcas',
+ Marantaceae:'Zingiberales Calathea Goeppertia Stromanthe Ctenanthe Maranta',
+ Apocynaceae:'Gentianales Hoya Pachypodium Ceropegia',
+ Asparagaceae:'Asparagales Dracaena Chlorophytum Agave',
+ Asphodelaceae:'Asparagales Aloe Gasteria Gasteraloe Haworthiopsis',
+ Cactaceae:'Caryophyllales Mammillaria Echinopsis Espostoa Opuntia Myrtillocactus Epiphyllum Disocactus Astrophytum Gymnocalycium Schlumbergera',
+ Crassulaceae:'Saxifragales Crassula Cotyledon Adromischus',
+ Piperaceae:'Piperales Piper Peperomia',Euphorbiaceae:'Malpighiales Euphorbia',
+ Moraceae:'Rosales Ficus',Urticaceae:'Rosales Pilea',Commelinaceae:'Commelinales Tradescantia',Begoniaceae:'Cucurbitales Begonia'
+}
+const genera=new Map()
+for(const [family,list] of Object.entries(families)){
+ const [order,...names]=list.split(' ')
+ for(const genus of names)genera.set(norm(genus),{genus,family,order})
+}
+function lineage(p,b){
+ const raw=(b.species||p.plant||'').trim().replace(/^×\s*/,'')
+ const key=norm(raw)
+ const known=genera.get(key.split(' ')[0])
+ let genus=known?.genus||raw.match(/^[A-Z][a-z]+(?= [a-z]+\b)/)?.[0]||''
+ const family=b.family||known?.family||''
+ const order=families[family]?.split(' ')[0]||''
+ let species=raw.match(/^[A-Za-z]+ (?:cf\. )?([a-z-]+)(?= |$)/)?.[1]||''
+ if(['sp','spp','var','hybrid','variegata','cf'].includes(species))species=''
+ let art=species&&genus?genus+' '+species:''
+ let cultivar=raw.match(/['‘]([^'’]+)['’]/)?.[1]||''
+ let hybrid='',parents='',note='',link=''
+ const kew='https://powo.science.kew.org/taxon/'
+ if(key.startsWith('epiphyllum /'))genus='Epiphyllum eller Disocactus'
+ if(key.includes('phu wua')){cultivar='';note='To mulige navn. Arten og sorten er uavklart.'}
+ if(art==='Calathea ornata'||art==='Calathea roseopicta'){
+  link=kew+(species==='ornata'?'1041343-2':'60461319-2')
+  genus='Goeppertia';art=genus+' '+species
+ }else if(art==='Echinopsis subdenudata'){
+  art='Echinopsis ancistrophora';link=kew+'88512-2'
+ }else if(art==='Cotyledon ladismithiensis'){
+  art='Cotyledon tomentosa';note='Underart · ladismithiensis';link=kew+'urn%3Alsid%3Aipni.org%3Anames%3A272699-1'
+ }else if(key.startsWith('haworthiopsis attenuata var. radula'))note='Varietet · radula'
+ else if(key==='aloe × spinosissima'||key==='aloe x spinosissima'){
+  art='';hybrid='Aloe × spinosissima';parents='Aloe arborescens × Aloe humilis';link=kew+'urn%3Alsid%3Aipni.org%3Anames%3A529915-1'
+ }else if(genus==='Gasteraloe'){
+  genus='×Gasteraloe';hybrid=genus+(cultivar?' ‘'+cultivar+'’':'');parents='Aloe × Gasteria (slekter)';link=kew+'24281-1'
+ }else if(key==='philodendron rojo congo'){
+  hybrid='Philodendron ‘Rojo Congo’';parents='‘Imperial Red’ × utvalg av Philodendron tatei subsp. melanochlorum';link='https://patents.google.com/patent/USPP14116P3/en'
+ }else if(key==='philodendron imperial green'){
+  note='Foreldreplantene er ukjente ifølge plantepatentet.';link='https://patents.google.com/patent/USPP6086P/en'
+ }
+ return {order,family,genus,art,cultivar,hybrid:p.hybrid||hybrid,parents:p.parents||parents,note,link}
+}
+function treeView(p,b){
+ const t=lineage(p,b)
+ const row=(k,v)=>v?'<div style="margin:5px 0"><b>'+k+'</b> · '+esc(v)+'</div>':''
+ return '<details style="margin:12px 0;font-size:15px;line-height:1.5;overflow-wrap:anywhere"><summary style="cursor:pointer;color:#195344;font-weight:bold">Slektstre og navn</summary>'+
+ (p.uncertain?'<p>Foreløpig identifikasjon basert på registrert navn.</p>':'')+
+ '<div style="border-left:2px solid #aac6ae;padding-left:12px">'+row('Orden',t.order)+row('Familie',t.family||'Ukjent')+row('Slekt',t.genus||'Uavklart')+row('Art',t.art||(t.hybrid?'Hybrid':'Uavklart'))+row('Sort / handelsnavn',t.cultivar)+'</div>'+
+ row('Hybridnavn',t.hybrid||'Ikke dokumentert')+row('Krysning',t.parents)+row('Registrert navn',b.species)+
+ (t.note?'<p>'+esc(t.note)+'</p>':'')+(t.link?'<a target="_blank" rel="noopener noreferrer" href="'+t.link+'">'+(t.link.includes('kew.org')?'Kew · Plants of the World Online':'Plantepatent')+'</a>':'')+'</details>'
+}
+
 function botanical(p){
  const name=p.plant.toLowerCase().replace(/['’‘]/g,'').trim()
  const tri=name==='stromanthe triostar'
@@ -222,7 +282,7 @@ function botanical(p){
  const species=tri?"Stromanthe thalia 'Triostar'":gold?"Ctenanthe lubbersiana 'Golden Mosaic'":""
  const origin=tri?'Brasil, fra Bahia til Paraná':gold?'Brasil, Minas Gerais og Santa Catarina':''
  return {species:p.family===undefined&&known&&(!p.species||['stromanthe sanguinea','ctenanthe marantaceae'].includes(p.species.toLowerCase()))?species:p.species,
- family:p.family??(known?'Marantaceae':''),...growing({...p,origin:p.origin||origin})}
+ family:p.family||genera.get(norm(p.species||p.plant).replace(/^×\s*/,'').split(' ')[0])?.family||(known?'Marantaceae':''),...growing({...p,origin:p.origin||origin})}
 }
 function referencePhoto(p){
  if(p.image)return photo(p.image)
@@ -245,7 +305,7 @@ function advice(p,b){
 }
 function plantInfo(p){
  const b=botanical(p)
- return '<div style="font-size:15px;line-height:1.65">'+[p.uncertain?'<b style="color:#954a15">Usikkert navn</b>':'',p.quantity?esc(p.quantity)+' stk.':'Antall ukjent',b.species&&b.species!==p.plant?'<i>'+esc(b.species)+'</i>':'',b.family?'Familie · '+esc(b.family):'',b.origin?'Opphav · '+esc(b.origin):'',esc(p.place||'')].filter(Boolean).join('<br>')+'</div>'+advice(p,b)
+ return '<div style="font-size:15px;line-height:1.65">'+[p.uncertain?'<b style="color:#954a15">Usikkert navn</b>':'',p.quantity?esc(p.quantity)+' stk.':'Antall ukjent',b.species&&b.species!==p.plant?'<i>'+esc(b.species)+'</i>':'',b.family?'Familie · '+esc(b.family):'',b.origin?'Opphav · '+esc(b.origin):'',esc(p.place||'')].filter(Boolean).join('<br>')+'</div>'+treeView(p,b)+advice(p,b)
 }
 function render(){
  checkAlerts()
@@ -271,7 +331,7 @@ function render(){
  $('#due').textContent=onlyDue?'Vis alle planter':'Vanning i dag · '+count
  main.replaceChildren()
  for(const p of [...plants].sort((a,b)=>left(a)-left(b))){
-  if((onlyDue&&left(p)>0)||(room.value&&room.value!==p.place)||![p.plant,p.species,p.uncertain?"usikkert navn":"",...Object.values(botanical(p))].join(' ').toLowerCase().includes($('#q').value.trim().toLowerCase()))continue
+  if((onlyDue&&left(p)>0)||(room.value&&room.value!==p.place)||![p.plant,p.species,p.uncertain?"usikkert navn":"",...Object.values(botanical(p)),...Object.values(lineage(p,botanical(p)))].join(' ').toLowerCase().includes($('#q').value.trim().toLowerCase()))continue
   const card=document.createElement('article'), n=left(p)
   card.innerHTML=referencePhoto(p)+'<h2>'+esc(p.plant)+'</h2>'+plantInfo(p)+'<p class="'+(n<=0?'due':'')+'">'+(n===Infinity?'Ingen vanningsplan':n<0?(-n)+' dager på etterskudd':n===0?'Vannes i dag':n===1?'Vannes i morgen':'Vannes om '+n+' dager')+'</p><div class="row"><button>Detaljer</button><button class="primary">Vannet i dag</button></div>'
   card.querySelector('button').onclick=()=>details(p)
@@ -307,7 +367,7 @@ function submit(action){
  }
 }
 function edit(p={id:crypto.randomUUID(),last:day(),entries:[]}){
- if(p.plant)p={...p,...botanical(p)}
+ if(p.plant){const t=lineage(p,botanical(p));p={...p,...botanical(p),hybrid:t.hybrid,parents:t.parents}}
  show(p.plant?'Rediger plante':'Ny plante',$('#fields').innerHTML)
  panel.querySelector('[name=last]').max=day()
  for(const input of panel.querySelectorAll('[name]'))if(p[input.name]!=null)input.value=p[input.name]
