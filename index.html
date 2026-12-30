@@ -447,6 +447,46 @@ function cultivarFor(p,key,quoted){
  const inferred=match===true?quoted:match||''
  return typeof p.cultivar==='string'?p.cultivar.trim():inferred
 }
+const alternatives=[
+ [
+ 'Lite lys eller en for stor potte kan gjøre at jorda tørker sakte. Sjekk også om innerpotta står i vann.',
+ 'En tett rotklump eller uttørket jord som avviser vann kan gi samme tegn. Renner vannet rett ned langs kanten mens midten er tørr?',
+ 'Hvis flere eldre blader gulner samtidig, sjekk om lite lys eller lang tid uten næring kan spille inn.',
+ 'Blek vekst kan skyldes lite lys eller næringsmangel. Sjekk også om jorda er våt lenger ned i potta.'
+ ],[
+ 'Kald jord eller rotskade etter ompotting kan hemme vannopptaket. Sjekk temperaturen ved vinduet og når planten sist ble flyttet.',
+ 'Hvis planten raskt henger igjen, sjekk om røttene fyller hele potta eller om vannet bare renner langs kanten.',
+ 'Vedvarende slapphet etter at sola er borte kan skyldes skadde røtter. Enkelte bønneplanter endrer også bladstilling naturlig gjennom døgnet.'
+ ],[
+ 'Hardt vann kan gi mineralavleiringer. Et mykt, loddent belegg kan være soppvekst på fuktig jord.',
+ 'Ujevn vanning og gjødselsalter kan også svi spissene. Se etter hvit skorpe på pottekanten.',
+ 'En trang potte kan tørke svært fort. Sjekk om røttene ligger tett i ring og om vannet når inn i rotklumpen.'
+ ],[
+ 'Endret lys og tørr luft kan bidra. Se om bladene faller mest på siden mot vindu eller varmeovn.',
+ 'For lite lys eller lav temperatur kan holde jorda våt lenger. Se også etter smådyr under bladene.',
+ 'Sterk sol og varm luft kan øke vanntapet. Sjekk om bladskadene sitter på solsiden.',
+ 'Tett bladverk kan skygge for nedre blader. Hos noen arter er bladfall også en del av vinterhvilen.'
+ ],[
+ 'Kontakt med en kald rute kan også gi lokale skader. Se om flekkene følger kontaktpunktene på bladet.',
+ 'Mekaniske riper og spinnmidd kan gi lyse merker. Se etter fine prikker og spinn, eller spor etter gnissing.',
+ 'Kuldeskade og ødem kan ligne bladsykdom. Små blemmer som blir korkaktige under bladene kan tyde på ødem.'
+ ],[
+ 'Vanlig edderkoppspinn kan forveksles med spinnmidd. Se etter små bevegelige prikker og bleke punktmerker på bladene.',
+ 'Spinnmidd og gnissing kan også gi lyse striper. Se etter spinn og sjekk om nye blader er skadet før de folder seg ut.',
+ 'Kalkrester kan gi hvite merker. Se med lupe etter en insektkropp i det hvite belegget.',
+ 'Naturlig nektar kan være klebrig. Sjekk om dråpene kommer fra faste punkter og om du finner insekter under bladene.',
+ 'Bananfluer holder seg ofte ved frukt og matavfall. Sjekk hvor fluene samler seg før du endrer vanningen.'
+ ],[
+ 'Frost eller slag kan gi lokalt mykt vev. Sjekk om skaden sitter mot en kald rute eller sprer seg fra røttene.',
+ 'Vinterhvile kan gi litt skrumping hos kaktuser. Undersøk om planten fortsatt er fast ved basis.',
+ 'Kald jord og nylig ompotting kan svekke vannopptaket. Sjekk temperatur og lufting i potta.'
+ ],[
+ 'For mye nitrogen kan gi myk vekst. Sammenlign avstanden mellom bladene og se om skuddene strekker seg mot vinduet.',
+ 'Hvis veksten fortsatt uteblir i godt lys, undersøk røttene og se etter skadedyr på nye skudd.',
+ 'Ujevn vanning, kald trekk eller trips kan også føre til knopptap. Sjekk knoppene med lupe og kjenn på jorda.'
+ ]
+]
+
 const symptomGuide=[
  ['Gule blader','Hvordan kjennes jorda i rotklumpen?',[
  ['Våt i flere dager','Mulig oksygenmangel ved røttene. Tøm skålen og sjekk dreneringen før du vanner igjen. Myke, mørke røtter som lukter vondt kan tyde på råte.'],
@@ -502,7 +542,7 @@ document.addEventListener('change',e=>{
  if(e.target===first){
   follow.innerHTML=group?'<label>'+esc(group[1])+'<select style="width:100%"><option value="">Velg observasjon</option>'+group[2].map(([v],i)=>'<option value="'+i+'">'+esc(v)+'</option>').join('')+'</select></label>':''
  }else if(group&&e.target.value!==''){
-  result.innerHTML='<p style="padding:14px;background:#ecf4e8;border-radius:12px">'+esc(group[2][e.target.value][1])+'</p><small>Veiledende vurdering ut fra symptomene du valgte.</small>'
+  result.innerHTML='<p style="padding:14px;background:#ecf4e8;border-radius:12px">'+esc(group[2][e.target.value][1])+'</p><p><b>Andre mulige årsaker</b><br>'+esc(alternatives[first.value][e.target.value])+'</p><small>Veiledende vurdering ut fra symptomene du valgte.</small>'
  }
 })
 
