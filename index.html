@@ -439,14 +439,71 @@ const cultivarSources={
  "peperomia obtusifolia variegata": "https://ask.ifas.ufl.edu/publication/FP466",
  "crassula ovata gollum": "https://plants.ces.ncsu.edu/plants/crassula-ovata/common-name/lucky-plant/"
 }
+const cultivarMatches=new Map(Object.entries({
+ "philodendron ring of fire": [
+  "Ring of Fire",
+  "https://www.rhs.org.uk/plants/528481/philodendron-ring-of-fire-v/details",
+  ""
+ ],
+ "stromanthe stripestar": [
+  "Stripestar",
+  "https://patents.google.com/patent/USPP15475P2/en",
+  ""
+ ],
+ "ctenanthe lubbersiana golden mosaic": [
+  "Golden Mosaic",
+  "https://www.rhs.org.uk/plants/125224/ctenanthe-pilosa-golden-mosaic-v/details",
+  "RHS oppgir uavklart navnestatus og fører også navnet under Ctenanthe pilosa. Arten på kortet er beholdt."
+ ],
+ "myrtillocactus geometrizans fukurokuryuzinboku": [
+  "Fukurokuryuzinboku",
+  "https://llifle.com/Encyclopedia/CACTI/Family/Cactaceae/14991/Myrtillocactus_geometrizans_cv._Fukurokuryuzinboku",
+  ""
+ ],
+ "peperomia caperata luna": [
+  "Luna",
+  "https://www.rhs.org.uk/plants/93494/peperomia-caperata-luna/details",
+  "RHS lister ‘Luna’ med uavklart navnestatus. Fargevariant er ikke bekreftet."
+ ],
+ "dieffenbachia crocodile": [
+  "Crocodile",
+  "https://www.gasagroup.com/Files/Images/corporate_website/Young%20Plants/Catalogues/Lundager.pdf#page=12",
+  "Oppført som Crocodile® i dyrkerkatalogen. Det kan være et handelsnavn."
+ ],
+ "aglaonema white kiwi": [
+  "Kk9004",
+  "https://www.rhs.org.uk/plants/526553/aglaonema-white-kiwi-kk9004-v/details",
+  ""
+ ],
+ "aglaonema cutlass": [
+  "Cutlass",
+  "https://www.rhs.org.uk/plants/383606/aglaonema-cutlass/details",
+  ""
+ ],
+ "aglaonema snow white": [
+  "Snow White",
+  "https://pmc.ncbi.nlm.nih.gov/articles/PMC11116548/",
+  ""
+ ],
+ "syngonium podophyllum golden allusion": [
+  "Golden Allusion",
+  "https://davesgarden.com/guides/pf/go/253644",
+  "Navnet finnes i PlantFiles. Identiteten til planten er usikker."
+ ],
+ "agave potatorum ouhi-raijin variegata": [
+  "Ouhi-Raijin Variegata",
+  "https://www.llifle.com/Encyclopedia/SUCCULENTS/Family/Agavaceae/10463/Agave_potatorum_cv._Ouhi-Raijin_variegata",
+  "LLIFLE bruker dette navnet, men knytter også planten til Agave isthmensis. Sjekk etiketten."
+ ]
+}))
 const cultivarNames=new Map([
  ['stromanthe thalia magic star','Valmic'],['philodendron white measure','Birkin'],
  ...['philodendron rojo congo','philodendron imperial green','philodendron hederaceum brasil','philodendron green princess','peperomia hope','aglaonema white lance','spathiphyllum domino','calathea roseopicta rosy','goeppertia roseopicta rosy','gasteraloe flow'].map(key=>[key,true])
 ])
 function cultivarFor(p,key,quoted){
- const match=cultivarNames.get(key)||Object.hasOwn(cultivarSources,key)
+ const match=cultivarMatches.get(key)?.[0]||cultivarNames.get(key)||Object.hasOwn(cultivarSources,key)
  const inferred=match===true?quoted:match||''
- return typeof p.cultivar==='string'?p.cultivar.trim():inferred
+ const custom=typeof p.cultivar==='string'?p.cultivar.trim():'';return custom||(!p.cultivarCleared&&cultivarMatches.has(key)?inferred:typeof p.cultivar==='string'?'':inferred)
 }
 const rootCare='Hvis røttene er faste, la jorda tørke til plantens anbefalte nivå. Ved råte, klipp bare bort myke, oppløste røtter med ren saks. Pott om i frisk, luftig jord i en ren potte med hull.'
 const drainage='Bruk en potte som passer rotklumpen. Tøm ytterpotta etter vanning og sjekk fuktigheten under overflaten før neste vanning.'
@@ -637,14 +694,17 @@ function lineage(p,b){
  const given=cultivar
  cultivar=cultivarFor(p,key,given)
  if(Object.hasOwn(cultivarSources,key))sources.push(cultivarSources[key])
- return {sources,order,family,genus,art,cultivar,trade:norm(given)!==norm(cultivar)?given:'',hybrid:p.hybrid||hybrid,parents:p.parents||parents,note,link}
+ const hit=cultivarMatches.get(key)
+ const tentative=!!(hit&&hit[2]&&cultivar===hit[0])
+ if(hit&&cultivar===hit[0]){sources.push(hit[1]);if(tentative)note=[note,hit[2]].filter(Boolean).join(' ')}
+ return {tentative,sources,order,family,genus,art,cultivar,trade:norm(given)!==norm(cultivar)?given:'',hybrid:p.hybrid||hybrid,parents:p.parents||parents,note,link}
 }
 function treeView(p,b){
  const t=lineage(p,b)
  const row=(k,v)=>v?'<div style="margin:5px 0"><b>'+k+'</b> · '+esc(v)+'</div>':''
  return '<details style="margin:12px 0;font-size:15px;line-height:1.5;overflow-wrap:anywhere"><summary style="cursor:pointer;color:#195344;font-weight:bold">Slektstre og navn</summary>'+
  (p.uncertain?'<p>Foreløpig identifikasjon basert på registrert navn.</p>':'')+
- '<div style="border-left:2px solid #aac6ae;padding-left:12px">'+row('Orden',t.order)+row('Familie',t.family||'Ukjent')+row('Slekt',t.genus||'Uavklart')+row('Art',t.art||(t.hybrid?'Hybrid':'Uavklart'))+row('Kultivar',t.cultivar?'‘'+t.cultivar+'’':'Ikke angitt')+row('Annet navn på etiketten',t.trade)+'</div>'+
+ '<div style="border-left:2px solid #aac6ae;padding-left:12px">'+row('Orden',t.order)+row('Familie',t.family||'Ukjent')+row('Slekt',t.genus||'Uavklart')+row('Art',t.art||(t.hybrid?'Hybrid':'Uavklart'))+row(t.tentative?'Mulig kultivar':'Kultivar',t.cultivar?'‘'+t.cultivar+'’':'Ikke angitt')+row('Annet navn på etiketten',t.trade)+'</div>'+
  row('Hybridnavn',t.hybrid||'Ikke dokumentert')+row('Krysning',t.parents)+row('Registrert navn',b.species)+
  (t.note?'<p>'+esc(t.note)+'</p>':'')+t.sources.map(url=>'<a target="_blank" rel="noopener noreferrer" style="display:block;margin-top:6px" href="'+url+'">Kilde · '+new URL(url).hostname.replace(/^www\./,'')+' ↗</a>').join('')+'</details>'
 }
@@ -679,8 +739,8 @@ function advice(p,b){
  return '<details style="margin:12px 0;font-size:15px;line-height:1.5"><summary style="cursor:pointer;color:#195344;font-weight:bold">Lys, jord og luftfuktighet</summary>'+(p.uncertain?'<p>Veiledende råd for antatt plantegruppe.</p>':'')+(b.light?'<p><b>Lysbehov</b><br>'+esc(b.light)+'</p>':'')+(b.soil?'<p><b>Jord</b><br>'+esc(b.soil)+'</p>':'')+(b.humidity?'<p><b>Luftfuktighet</b><br>'+esc(b.humidity)+'</p>':'')+'</details>'
 }
 function cultivarButton(p,b){
- const c=lineage(p,b).cultivar
- return '<button type="button" class="cultivarEdit" style="font-size:15px;line-height:1.4;padding:8px 12px;margin:0 0 10px;background:#edf4e8;color:#195344;white-space:normal;overflow-wrap:anywhere;text-align:left">'+(c?'Cultivar · ‘'+esc(c)+'’ ✎':'＋ Legg til cultivar')+'</button>'
+ const {cultivar:c,tentative}=lineage(p,b)
+ return '<button type="button" class="cultivarEdit" style="font-size:15px;line-height:1.4;padding:8px 12px;margin:0 0 10px;background:#edf4e8;color:#195344;white-space:normal;overflow-wrap:anywhere;text-align:left">'+(c?(tentative?'Mulig cultivar · ‘':'Cultivar · ‘')+esc(c)+'’ ✎':'＋ Legg til cultivar')+'</button>'
 }
 function editCultivar(p){
  edit(p)
@@ -759,7 +819,7 @@ function edit(p={id:crypto.randomUUID(),last:day(),entries:[]}){
  for(const input of panel.querySelectorAll('[name]'))if(p[input.name]!=null)input.value=p[input.name]
  panel.querySelector("[name=uncertain]").checked=!!p.uncertain
  suggestNames()
- submit(async(data,file)=>save({...p,...data,uncertain:!!data.uncertain,plant:data.plant.trim(),place:data.place.trim(),image:await picture(file,p.image)}))
+ submit(async(data,file)=>save({...p,...data,cultivarCleared:!data.cultivar.trim(),uncertain:!!data.uncertain,plant:data.plant.trim(),place:data.place.trim(),image:await picture(file,p.image)}))
 }
 function details(p){
  show(p.plant,referencePhoto(p)+plantInfo(p)+'<p>Sist vannet '+esc(p.last||"ikke registrert")+' · Intervall i dager ' +esc(p.days||"ikke registrert")+'</p><pre>'+esc(p.care)+'</pre><div class="row"><button id="edit">Rediger</button><button id="delete">Slett plante</button></div><hr><h2>Vekstdagbok</h2><form><label>Nytt notat<textarea name="note" required></textarea></label><input type="file" aria-label="Dagbokbilde" accept="image/*"><p><button class="primary">Lagre notat</button></p></form>'+p.entries.map(e=>'<hr>'+esc(e.date)+'<pre>'+esc(e.note)+'</pre>'+photo(e.image)).join(''))
