@@ -440,6 +440,88 @@ const cultivarSources={
  "crassula ovata gollum": "https://plants.ces.ncsu.edu/plants/crassula-ovata/common-name/lucky-plant/"
 }
 const cultivarMatches=new Map(Object.entries({
+
+ "philodendron cherry red": [
+  "McColley’s Finale",
+  "https://www.ag3inc.com/Catalog.pdf#page=34",
+  "Tidligere handelsnavn. Sjekk om etiketten også sier PP12144."
+ ],
+ "philodendron orange marmalade": [
+  "Orange Marmalade",
+  "https://www.greenthumb.com/product/philodendron-orange-marmalade/",
+  "Selges også som Quadcolor. Det er uklart om alle planter med disse navnene er samme sort."
+ ],
+ "philodendron birkin pink": [
+  "Pink Birkin",
+  "https://canopyplantco.com/collections/rare-and-uncommon-plants/products/4-philodendron-pink-birkin",
+  "Gartneriet bruker Pink Birkin. Sortsstatus og forholdet til vanlig Birkin er uavklart."
+ ],
+ "philodendron birkin white": [
+  "Birkin",
+  "https://plants.ces.ncsu.edu/plants/philodendron-birkin/",
+  "White Wave er oppført under Birkin. Birkin White kan være et annet salgsnavn."
+ ],
+ "philodendron jose buono variegata": [
+  "Jose Buono",
+  "https://www.ecuagenera.de/en/collections/philodendron/products/philodendron-imbe-jose-buono",
+  "Gartneriet bruker Jose Buono om den variegerte planten. Artstilknytningen er usikker."
+ ],
+ "philodendron burle marx variegata": [
+  "Burle Marx",
+  "https://www.nparks.gov.sg/florafaunaweb/flora/5/3/5359",
+  "Navnet Burle Marx brukes både om en kultivar og om en art. Den variegerte formen er ikke identifisert nærmere."
+ ],
+ "hoya rangsan splash": [
+  "Rangsan",
+  "https://secretgarden.ro/en/products/hoya-rangsan-splash",
+  "Splash beskriver sølvflekkene. Rangsan brukes som partinavn hos leverandøren."
+ ],
+ "calathea yellow miracle": [
+  "Yellow Miracle",
+  "https://www.root-houseplants.com/shop/calathea-yellow-miracle/",
+  "En forhandler knytter navnet til Goeppertia lietzei. Sortens identitet er ikke bekreftet."
+ ],
+ "crassula capitella fiammella": [
+  "Fiammella",
+  "https://www.palmenmann.de/produkte/flammen-dickblatt-crassula-capitella-fiammella-cras-capi-6587",
+  "Navnet brukes av gartnerier. Det kan være et handelsnavn."
+ ],
+ "euphorbia lactea cristata white": [
+  "Cristata",
+  "https://www.rhs.org.uk/plants/370893/euphorbia-lactea-cristata/details",
+  ""
+ ],
+ "euphorbia lactea cristata green": [
+  "Cristata",
+  "https://www.rhs.org.uk/plants/370893/euphorbia-lactea-cristata/details",
+  ""
+ ],
+ "peperomia buenos aires": [
+  "Buenos Aires",
+  "https://www.blomsterfamiljen.se/handla/peperomia-caperata-buenos-aires/",
+  "Forhandleren knytter navnet til Peperomia caperata. Etiketten bør sjekkes."
+ ],
+ "amydrium medium silver": [
+  "Silver",
+  "https://www.kernock.co.uk/acatalog/info_U7112.html",
+  "Katalogen bruker Medium Silver. Silver kan også beskrive bladfargen."
+ ],
+ "aglaonema butterfly": [
+  "Butterfly",
+  "https://jos.unsoed.ac.id/plugins/generic/pdfJsViewer/pdf.js/web/viewer.html?file=https%3A%2F%2Fjos.unsoed.ac.id%2Findex.php%2Fbioe%2Farticle%2Fdownload%2F4734%2F4219%2F",
+  "Butterfly er brukt i en studie av Aglaonema, men er også et handelsnavn."
+ ],
+ "aglaonema crete flame": [
+  "Crete Flame",
+  "https://eufloria.ro/en/aglaonema-crete-flame.html",
+  "Selges som Crete Flame. Navnet kan være et handelsnavn."
+ ],
+ "astrophytum myriostigma nudum": [
+  "Nudum",
+  "https://www.rhs.org.uk/plants/155356/astrophytum-myriostigma-nudum/details",
+  ""
+ ]
+,
  "philodendron ring of fire": [
   "Ring of Fire",
   "https://www.rhs.org.uk/plants/528481/philodendron-ring-of-fire-v/details",
@@ -697,14 +779,14 @@ function lineage(p,b){
  const hit=cultivarMatches.get(key)
  const tentative=!!(hit&&hit[2]&&cultivar===hit[0])
  if(hit&&cultivar===hit[0]){sources.push(hit[1]);if(tentative)note=[note,hit[2]].filter(Boolean).join(' ')}
- return {tentative,sources,order,family,genus,art,cultivar,trade:norm(given)!==norm(cultivar)?given:'',hybrid:p.hybrid||hybrid,parents:p.parents||parents,note,link}
+ return {tentative,sources:[...new Set(sources)],order,family,genus,art,cultivar,trade:norm(given)!==norm(cultivar)?given:'',hybrid:p.hybrid||hybrid,parents:p.parents||parents,note,link}
 }
 function treeView(p,b){
  const t=lineage(p,b)
  const row=(k,v)=>v?'<div style="margin:5px 0"><b>'+k+'</b> · '+esc(v)+'</div>':''
  return '<details style="margin:12px 0;font-size:15px;line-height:1.5;overflow-wrap:anywhere"><summary style="cursor:pointer;color:#195344;font-weight:bold">Slektstre og navn</summary>'+
  (p.uncertain?'<p>Foreløpig identifikasjon basert på registrert navn.</p>':'')+
- '<div style="border-left:2px solid #aac6ae;padding-left:12px">'+row('Orden',t.order)+row('Familie',t.family||'Ukjent')+row('Slekt',t.genus||'Uavklart')+row('Art',t.art||(t.hybrid?'Hybrid':'Uavklart'))+row(t.tentative?'Mulig kultivar':'Kultivar',t.cultivar?'‘'+t.cultivar+'’':'Ikke angitt')+row('Annet navn på etiketten',t.trade)+'</div>'+
+ '<div style="border-left:2px solid #aac6ae;padding-left:12px">'+row('Orden',t.order)+row('Familie',t.family||'Ukjent')+row('Slekt',t.genus||'Uavklart')+row('Art',t.art||(t.hybrid?'Hybrid':'Uavklart'))+row(t.tentative?'Mulig kultivar':'Kultivar',t.cultivar?'‘'+t.cultivar+'’':'Ikke angitt')+row('Annet navn på etiketten',t.trade)+(!t.cultivar?'<small>'+(t.trade?'Navnet på etiketten kan være et handelsnavn eller en beskrivelse.':'Artsnavn eller farge alene identifiserer ingen bestemt kultivar.')+' Sjekk gjerne originaletiketten eller kjøpshistorikken.</small>':'')+'</div>'+
  row('Hybridnavn',t.hybrid||'Ikke dokumentert')+row('Krysning',t.parents)+row('Registrert navn',b.species)+
  (t.note?'<p>'+esc(t.note)+'</p>':'')+t.sources.map(url=>'<a target="_blank" rel="noopener noreferrer" style="display:block;margin-top:6px" href="'+url+'">Kilde · '+new URL(url).hostname.replace(/^www\./,'')+' ↗</a>').join('')+'</details>'
 }
