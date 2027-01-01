@@ -733,6 +733,31 @@ document.addEventListener('change',e=>{
  }
 })
 
+const checkedTaxa=new Map(Object.entries({
+ "philodendron hastatum silver sword": "https://powo.science.kew.org/taxon/87792-1",
+ "philodendron pedatum": "https://powo.science.kew.org/taxon/87928-1",
+ "philodendron atabapoense": "https://powo.science.kew.org/taxon/192970-2",
+ "hoya puber (ex picta)": "https://powo.science.kew.org/taxon/urn%3Alsid%3Aipni.org%3Anames%3A98651-1",
+ "hoya wayetii": "https://powo.science.kew.org/taxon/urn%3Alsid%3Aipni.org%3Anames%3A972894-1",
+ "calathea ornata": "https://powo.science.kew.org/taxon/1041343-2",
+ "ctenanthe burle-marxii": "https://powo.science.kew.org/taxon/71814-2",
+ "dracaena masoniana": "https://powo.science.kew.org/taxon/urn%3Alsid%3Aipni.org%3Anames%3A77183391-1",
+ "echinopsis subdenudata": "https://powo.science.kew.org/taxon/urn%3Alsid%3Aipni.org%3Anames%3A88512-2",
+ "echinopsis spachiana": "https://powo.science.kew.org/taxon/urn%3Alsid%3Aipni.org%3Anames%3A88507-2",
+ "espostoa lanata": "https://powo.science.kew.org/taxon/97828-2",
+ "opuntia microdasys": "https://powo.science.kew.org/taxon/urn%3Alsid%3Aipni.org%3Anames%3A136806-1",
+ "aloe × spinosissima": "https://powo.science.kew.org/taxon/urn%3Alsid%3Aipni.org%3Anames%3A529915-1",
+ "haworthiopsis attenuata var. radula": "https://powo.science.kew.org/taxon/urn%3Alsid%3Aipni.org%3Anames%3A77138004-1",
+ "haworthiopsis limifolia": "https://powo.science.kew.org/taxon/77138013-1",
+ "cotyledon ladismithiensis": "https://powo.science.kew.org/taxon/urn%3Alsid%3Aipni.org%3Anames%3A878715-1",
+ "epipremnum aureum": "https://powo.science.kew.org/taxon/87014-1",
+ "anthurium andraeanum": "https://powo.science.kew.org/taxon/84549-1",
+ "astrophytum myriostigma": "https://powo.science.kew.org/taxon/urn%3Alsid%3Aipni.org%3Anames%3A30030274-2",
+ "adromischus cristatus": "https://powo.science.kew.org/taxon/272125-1",
+ "euphorbia ritchiei": "https://powo.science.kew.org/taxon/urn%3Alsid%3Aipni.org%3Anames%3A60444090-2",
+ "pachypodium lamerei": "https://powo.science.kew.org/taxon/urn%3Alsid%3Aipni.org%3Anames%3A80705-1",
+ "schlumbergera truncata": "https://powo.science.kew.org/taxon/urn%3Alsid%3Aipni.org%3Anames%3A229597-2"
+}))
 function lineage(p,b){
  const raw=(b.species||p.plant||'').trim().replace(/^×\s*/,'')
  const key=norm(raw)
@@ -779,14 +804,26 @@ function lineage(p,b){
  const hit=cultivarMatches.get(key)
  const tentative=!!(hit&&hit[2]&&cultivar===hit[0])
  if(hit&&cultivar===hit[0]){sources.push(hit[1]);if(tentative)note=[note,hit[2]].filter(Boolean).join(' ')}
- return {tentative,sources:[...new Set(sources)],order,family,genus,art,cultivar,trade:norm(given)!==norm(cultivar)?given:'',hybrid:p.hybrid||hybrid,parents:p.parents||parents,note,link}
+ let rankLabel=''
+ if(!cultivar&&checkedTaxa.has(key)){
+  sources.push(checkedTaxa.get(key))
+  if(!p.uncertain&&!/ ex picta|^schlumbergera truncata/.test(key)&&(!p.hybrid||key==='aloe × spinosissima')){
+   const rank=key==='aloe × spinosissima'?'Hybrid':key==='cotyledon ladismithiensis'?'Underart':key==='haworthiopsis attenuata var. radula'?'Varietet':'Art'
+   rankLabel=rank+' uten oppgitt kultivar'
+   if(key==='philodendron hastatum silver sword'){
+    note=[note,'RHS bruker Silver Sword som vanlig navn på Philodendron hastatum.'].filter(Boolean).join(' ')
+    sources.push('https://www.rhs.org.uk/plants/353721/philodendron-hastatum/details')
+   }
+  }
+ }
+ return {rankLabel,tentative,sources:[...new Set(sources)],order,family,genus,art,cultivar,trade:norm(given)!==norm(cultivar)?given:'',hybrid:p.hybrid||hybrid,parents:p.parents||parents,note,link}
 }
 function treeView(p,b){
  const t=lineage(p,b)
  const row=(k,v)=>v?'<div style="margin:5px 0"><b>'+k+'</b> · '+esc(v)+'</div>':''
  return '<details style="margin:12px 0;font-size:15px;line-height:1.5;overflow-wrap:anywhere"><summary style="cursor:pointer;color:#195344;font-weight:bold">Slektstre og navn</summary>'+
  (p.uncertain?'<p>Foreløpig identifikasjon basert på registrert navn.</p>':'')+
- '<div style="border-left:2px solid #aac6ae;padding-left:12px">'+row('Orden',t.order)+row('Familie',t.family||'Ukjent')+row('Slekt',t.genus||'Uavklart')+row('Art',t.art||(t.hybrid?'Hybrid':'Uavklart'))+row(t.tentative?'Mulig kultivar':'Kultivar',t.cultivar?'‘'+t.cultivar+'’':'Ikke angitt')+row('Annet navn på etiketten',t.trade)+(!t.cultivar?'<small>'+(t.trade?'Navnet på etiketten kan være et handelsnavn eller en beskrivelse.':'Artsnavn eller farge alene identifiserer ingen bestemt kultivar.')+' Sjekk gjerne originaletiketten eller kjøpshistorikken.</small>':'')+'</div>'+
+ '<div style="border-left:2px solid #aac6ae;padding-left:12px">'+row('Orden',t.order)+row('Familie',t.family||'Ukjent')+row('Slekt',t.genus||'Uavklart')+row('Art',t.art||(t.hybrid?'Hybrid':'Uavklart'))+row(t.tentative?'Mulig kultivar':'Kultivar',t.cultivar?'‘'+t.cultivar+'’':'Ikke angitt')+row('Annet navn på etiketten',t.trade)+(t.rankLabel?'<small>Registrert på botanisk navn. En eventuell kultivar er ikke identifisert. Trykk på merket for å legge inn sortsnavn.</small>':!t.cultivar?'<small>'+(t.trade?'Navnet på etiketten kan være et handelsnavn eller en beskrivelse.':'Artsnavn eller farge alene identifiserer ingen bestemt kultivar.')+' Sjekk gjerne originaletiketten eller kjøpshistorikken.</small>':'')+'</div>'+
  row('Hybridnavn',t.hybrid||'Ikke dokumentert')+row('Krysning',t.parents)+row('Registrert navn',b.species)+
  (t.note?'<p>'+esc(t.note)+'</p>':'')+t.sources.map(url=>'<a target="_blank" rel="noopener noreferrer" style="display:block;margin-top:6px" href="'+url+'">Kilde · '+new URL(url).hostname.replace(/^www\./,'')+' ↗</a>').join('')+'</details>'
 }
@@ -821,8 +858,8 @@ function advice(p,b){
  return '<details style="margin:12px 0;font-size:15px;line-height:1.5"><summary style="cursor:pointer;color:#195344;font-weight:bold">Lys, jord og luftfuktighet</summary>'+(p.uncertain?'<p>Veiledende råd for antatt plantegruppe.</p>':'')+(b.light?'<p><b>Lysbehov</b><br>'+esc(b.light)+'</p>':'')+(b.soil?'<p><b>Jord</b><br>'+esc(b.soil)+'</p>':'')+(b.humidity?'<p><b>Luftfuktighet</b><br>'+esc(b.humidity)+'</p>':'')+'</details>'
 }
 function cultivarButton(p,b){
- const {cultivar:c,tentative}=lineage(p,b)
- return '<button type="button" class="cultivarEdit" style="font-size:15px;line-height:1.4;padding:8px 12px;margin:0 0 10px;background:#edf4e8;color:#195344;white-space:normal;overflow-wrap:anywhere;text-align:left">'+(c?(tentative?'Mulig cultivar · ‘':'Cultivar · ‘')+esc(c)+'’ ✎':'＋ Legg til cultivar')+'</button>'
+ const {cultivar:c,tentative,rankLabel}=lineage(p,b)
+ return '<button type="button" class="cultivarEdit" style="font-size:15px;line-height:1.4;padding:8px 12px;margin:0 0 10px;background:#edf4e8;color:#195344;white-space:normal;overflow-wrap:anywhere;text-align:left">'+(c?(tentative?'Mulig cultivar · ‘':'Cultivar · ‘')+esc(c)+'’ ✎':rankLabel?esc(rankLabel)+' ✎':'＋ Legg til cultivar')+'</button>'
 }
 function editCultivar(p){
  edit(p)
@@ -858,6 +895,8 @@ function render(){
  $('#due').textContent=onlyDue?'Vis alle planter':'Vanning i dag · '+count
  main.replaceChildren()
  for(const p of [...plants].sort((a,b)=>left(a)-left(b))){
+  const searchRank=$('#q').value.trim().toLowerCase()==='art uten oppgitt kultivar'
+  if(searchRank&&lineage(p,botanical(p)).rankLabel!=='Art uten oppgitt kultivar')continue
   if((onlyDue&&left(p)>0)||(room.value&&room.value!==p.place)||![p.plant,p.species,p.uncertain?"usikkert navn":"",...Object.values(botanical(p)),...Object.values(lineage(p,botanical(p)))].join(' ').toLowerCase().includes($('#q').value.trim().toLowerCase()))continue
   const card=document.createElement('article'), n=left(p)
   card.innerHTML=referencePhoto(p)+'<h2>'+esc(p.plant)+'</h2>'+plantInfo(p)+'<p class="'+(n<=0?'due':'')+'">'+(n===Infinity?'Ingen vanningsplan':n<0?(-n)+' dager på etterskudd':n===0?'Vannes i dag':n===1?'Vannes i morgen':'Vannes om '+n+' dager')+'</p><div class="row"><button>Detaljer</button><button class="primary">Vannet i dag</button></div>'
